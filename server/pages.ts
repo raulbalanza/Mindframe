@@ -7,6 +7,7 @@ import { byPosition, keyBetween } from "../shared/order.ts";
 import { descendantIds, levelsFor, requirePage, type Actor, type PageRow } from "./access.ts";
 import { databaseProperties, databaseViews, files, pageContent, pageGrants, pages, type Db } from "./db/index.ts";
 import { decodeDoc, writeInitial } from "./docs.ts";
+import { getWorkspace } from "./auth/accounts.ts";
 import { badRequest } from "./lib/errors.ts";
 
 const siblingsOf = (parentId: string | null) =>
@@ -23,6 +24,27 @@ export async function positionFor(db: Db, parentId: string | null, afterId?: str
   if (afterId === undefined) return keyBetween(siblings.at(-1)?.position, null);
   const index = afterId === null ? -1 : siblings.findIndex((page) => page.id === afterId);
   return keyBetween(siblings[index]?.position, siblings[index + 1]?.position);
+}
+
+const NO_PRIVATE_SPACE = "Private pages are turned off in this workspace.";
+
+export const hasPrivateSpace = async (db: Db): Promise<boolean> => (await getWorkspace(db))?.privateSpace ?? true;
+
+/** Where a new page at the top level goes. Without a wish that is the private space, if there is one. */
+export async function sectionFor(db: Db, actor: Actor, wish?: "workspace" | "private"): Promise<"workspace" | "private"> {
+  const allowed = await hasPrivateSpace(db);
+  if (wish === "private" && !allowed) throw badRequest(NO_PRIVATE_SPACE);
+  const section = wish ?? (allowed ? "private" : "workspace");
+  if (section === "workspace" && actor.role === "guest") {
+    throw badRequest(wish ? "Guests cannot add pages to the workspace." : "Open a page that was shared with you, and add your page there.");
+  }
+  return section;
+}
+
+/** Refuse to make a page private at the top level when there is no private space. One that is there already may stay. */
+export async function requirePrivateSpace(db: Db, page: Pick<PageRow, "parentId" | "access">): Promise<void> {
+  if (page.parentId === null && page.access === "private") return;
+  if (!(await hasPrivateSpace(db))) throw badRequest(NO_PRIVATE_SPACE);
 }
 
 export interface NewPage {
@@ -207,6 +229,7 @@ export async function movePage(
       if (changesPlace && !(page.parentId && page.access === "private")) change.access = "inherit";
     } else {
       const access = input.section ?? (page.access === "workspace" ? "workspace" : "private");
+      if (access === "private") await requirePrivateSpace(tx, page);
       if (access !== page.access || changesPlace) {
         // This changes who can see the page, which is more than editing it.
         if (!atLeast(page.level, "full")) throw badRequest("You need full access to move this page there.");
@@ -250,7 +273,8 @@ export async function restorePage(db: Db, actor: Actor, page: PageRow): Promise<
     if (!page.parentId) return;
     const [parent] = await tx.select().from(pages).where(eq(pages.id, page.parentId));
     if (parent && !parent.trashedAt) return;
-    // The place it came from is gone, so it returns to the person's own pages.
+    // The place it came from is gone, so it returns to the person's own pages, even when private
+    // pages are turned off: anywhere else, more people might see it than before.
     await tx
       .update(pages)
       .set({ parentId: null, access: "private", ownerId: actor.id, position: await positionFor(tx, null) })

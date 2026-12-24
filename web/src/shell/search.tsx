@@ -5,7 +5,7 @@ import { useNavigate } from "react-router";
 import { atLeast } from "../../../shared/access.ts";
 import { api, queryClient } from "../lib/api.ts";
 import { timeAgo, titleOf } from "../lib/format.ts";
-import { useMe } from "../lib/session.tsx";
+import { useMe, usePrivateSpace } from "../lib/session.tsx";
 import { Dialog, PageIcon } from "../ui/kit.tsx";
 import { toast } from "../ui/toast.tsx";
 
@@ -101,6 +101,7 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
 /** Choose a new place for a page. */
 export function MovePage({ page, onClose }: { page: { id: string; title: string; parentId: string | null; level: string }; onClose: () => void }) {
   const me = useMe();
+  const privateSpace = usePrivateSpace();
   const [query, setQuery] = useState("");
   const { data: tree } = useQuery(api.pages.tree.queryOptions());
   const move = useMutation(
@@ -121,7 +122,7 @@ export function MovePage({ page, onClose }: { page: { id: string; title: string;
   const top: Choice[] = page.level === "full" && !wanted
     ? [
         ...(me.role === "guest" ? [] : [{ id: "workspace", run: () => move.mutate({ id: page.id, parentId: null, section: "workspace" as const }), view: <><Building2 size={17} /><span>Workspace</span><span className="where">Open to everyone</span></> }]),
-        { id: "private", run: () => move.mutate({ id: page.id, parentId: null, section: "private" as const }), view: <><Lock size={17} /><span>Private</span><span className="where">Only you</span></> },
+        ...(privateSpace ? [{ id: "private", run: () => move.mutate({ id: page.id, parentId: null, section: "private" as const }), view: <><Lock size={17} /><span>Private</span><span className="where">Only you</span></> }] : []),
       ]
     : [];
   const choices = [

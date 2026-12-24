@@ -11,6 +11,18 @@ export function useMe(): Me {
   return me;
 }
 
+/** Whether this workspace lets people keep private pages. An administrator can turn that off. */
+export function usePrivateSpace(): boolean {
+  const { data } = useQuery(api.auth.status.queryOptions());
+  return data?.workspace?.privateSpace ?? true;
+}
+
+/** Whether this person can add pages at the top level. Without private pages, guests have no place there. */
+export function useCanAddPages(): boolean {
+  const { role } = useMe();
+  return usePrivateSpace() || role !== "guest";
+}
+
 export function useMembers() {
   const signedIn = use(SessionContext) !== null;
   const { data } = useQuery({ ...api.members.list.queryOptions(), enabled: signedIn });

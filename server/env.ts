@@ -26,6 +26,7 @@ const schema = z.object({
   S3_ACCESS_KEY: optional,
   S3_SECRET_KEY: optional,
   MAX_UPLOAD_MB: z.coerce.number().positive().default(50),
+  MAX_IMPORT_MB: z.coerce.number().positive().default(5000),
   TRUST_PROXY: flag(false),
   SESSION_DAYS: z.coerce.number().positive().default(30),
 

@@ -11,7 +11,7 @@ import { favorites, files, pageGrants, pageLinks, pages, revisions, shares, visi
 import { badRequest, notFound } from "../lib/errors.ts";
 import { removeFiles } from "../lib/storage.ts";
 import { csvToDatabase } from "../import.ts";
-import { createPage, DEFAULT_DATABASE, defineDatabase, destroyPages, duplicatePage, loadDatabase, movePage, restorePage, trashPage } from "../pages.ts";
+import { createPage, DEFAULT_DATABASE, defineDatabase, destroyPages, duplicatePage, hasPrivateSpace, loadDatabase, movePage, restorePage, sectionFor, trashPage } from "../pages.ts";
 import { decodeDoc } from "../docs.ts";
 import { authed, memberOnly, router } from "../trpc.ts";
 
@@ -176,7 +176,7 @@ export const pagesRouter = router({
       z.object({
         id: z.uuid().optional(),
         parentId: z.uuid().nullable().default(null),
-        section: z.enum(["workspace", "private"]).default("private"),
+        section: z.enum(["workspace", "private"]).optional(),
         kind: z.enum(["page", "database"]).default("page"),
         title: z.string().max(1000).default(""),
         icon: iconInput.optional(),
@@ -189,11 +189,11 @@ export const pagesRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const parent = input.parentId ? await requirePage(ctx.db, ctx.user, input.parentId, "edit") : null;
-      if (!parent && input.section === "workspace" && ctx.user.role === "guest") throw badRequest("Guests cannot add pages to the workspace.");
+      const access: AccessMode = parent ? "inherit" : await sectionFor(ctx.db, ctx.user, input.section);
       let page;
       if (input.templateId) {
         const template = await requirePage(ctx.db, ctx.user, input.templateId, "view");
-        page = await duplicatePage(ctx.db, ctx.user, template, { parentId: input.parentId, access: input.section });
+        page = await duplicatePage(ctx.db, ctx.user, template, { parentId: input.parentId, access });
       } else {
         const properties: Record<string, PropertyValue> = {};
         if (parent?.kind === "database") {
@@ -213,7 +213,7 @@ export const pagesRouter = router({
           }
         }
         page = await ctx.db.transaction(async (tx) => {
-          const created = await createPage(tx, ctx.user, { ...input, access: input.section, properties, body: input.kind === "page" ? EMPTY_DOC : undefined });
+          const created = await createPage(tx, ctx.user, { ...input, access, properties, body: input.kind === "page" ? EMPTY_DOC : undefined });
           if (input.kind === "database") await defineDatabase(tx, created.id, DEFAULT_DATABASE.properties, DEFAULT_DATABASE.views);
           return created;
         });
@@ -267,6 +267,10 @@ export const pagesRouter = router({
     const page = await requirePage(ctx.db, ctx.user, input.id, "view");
     const beside = page.parentId ? (await levelsFor(ctx.db, ctx.user, [page.parentId])).get(page.parentId) : null;
     const canStay = page.parentId ? atLeast(beside, "edit") : page.access === "workspace" && ctx.user.role !== "guest";
+    // Not into the workspace instead: that could show the copy to people who cannot open the original.
+    if (!canStay && !(await hasPrivateSpace(ctx.db))) {
+      throw badRequest("Private pages are turned off in this workspace, so there is no place for a copy of this page.");
+    }
     const copy = await duplicatePage(ctx.db, ctx.user, page, {
       parentId: canStay ? page.parentId : null,
       access: canStay && page.access === "workspace" ? "workspace" : "private",
@@ -405,17 +409,17 @@ export const pagesRouter = router({
     .input(
       z.object({
         parentId: z.uuid().nullable().default(null),
-        section: z.enum(["workspace", "private"]).default("private"),
+        section: z.enum(["workspace", "private"]).optional(),
         files: z.array(z.object({ name: z.string().max(500), content: z.string().max(5_000_000) })).min(1).max(100),
       }),
     )
     .mutation(async ({ ctx, input }) => {
       if (input.parentId) await requirePage(ctx.db, ctx.user, input.parentId, "edit");
-      else if (input.section === "workspace" && ctx.user.role === "guest") throw badRequest("Guests cannot add pages to the workspace.");
+      const access: AccessMode = input.parentId ? "inherit" : await sectionFor(ctx.db, ctx.user, input.section);
       const created: string[] = [];
       for (const file of input.files) {
         const name = file.name.replace(/^.*\//, "").replace(/\.[^.]+$/, "");
-        const place = { parentId: input.parentId, access: input.section as AccessMode };
+        const place = { parentId: input.parentId, access };
         if (/\.csv$/i.test(file.name)) {
           created.push(await csvToDatabase(ctx.db, ctx.user, { ...place, title: name, csv: file.content }));
           continue;

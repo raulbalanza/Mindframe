@@ -13,7 +13,10 @@ export type DatabaseData = Outputs["databases"]["get"];
 export type Me = NonNullable<Outputs["auth"]["status"]["user"]>;
 
 export const errorCode = (error: unknown) => (error instanceof TRPCClientError ? (error.data?.code as string | undefined) : undefined);
+/** An error whose message is meant for people. */
+class ExplainedError extends Error {}
 export const errorText = (error: unknown) => {
+  if (error instanceof ExplainedError) return error.message;
   if (error instanceof TRPCClientError && error.data) return error.message;
   return "Could not reach the server. Check your connection and try again.";
 };
@@ -56,15 +59,39 @@ export const api = createTRPCOptionsProxy<AppRouter>({ client, queryClient });
 
 export async function uploadFile(file: File, pageId?: string): Promise<{ id: string; name: string; mime: string; size: number }> {
   const limit = queryClient.getQueryData(api.auth.status.queryKey())?.maxUploadMb;
-  if (limit && file.size > limit * 1024 * 1024) throw new Error(`Files can be up to ${limit} MB.`);
+  if (limit && file.size > limit * 1024 * 1024) throw new ExplainedError(`Files can be up to ${limit} MB.`);
   const form = new FormData();
   form.append("file", file);
   const response = await fetch(`/files${pageId ? `?pageId=${pageId}` : ""}`, { method: "POST", body: form });
   if (!response.ok) {
     const { message } = (await response.json().catch(() => ({}))) as { message?: string };
-    throw new Error(message ?? "The upload did not work. Try again.");
+    throw new ExplainedError(message ?? "The upload did not work. Try again.");
   }
   return response.json();
+}
+
+/** Send a backup. Unlike fetch, this can tell how much has been sent. */
+export function sendBackup(file: File, privateCollections: string, onProgress: (share: number) => void): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", `/import/outline?private=${privateCollections}`);
+    request.upload.onprogress = (event) => event.lengthComputable && onProgress(event.loaded / event.total);
+    request.onerror = () => reject(new ExplainedError("The connection broke off. Try again."));
+    request.onload = () => {
+      if (request.status < 300) return resolve();
+      let message: string | undefined;
+      try {
+        message = (JSON.parse(request.responseText) as { message?: string }).message;
+      } catch {
+        // Not from Mindframe, but from something in between.
+        if (request.status === 413) message = "A proxy in front of Mindframe does not let files of this size through.";
+      }
+      reject(new ExplainedError(message ?? "The import did not work. Try again."));
+    };
+    const form = new FormData();
+    form.append("file", file);
+    request.send(form);
+  });
 }
 
 const changing = (databaseId: string) => ["changing", databaseId] as const;

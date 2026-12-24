@@ -52,6 +52,34 @@ Save the Postgres database (`docker compose exec postgres pg_dump -U mindframe m
 
 Run one instance of the app. Live editing keeps open documents in memory, so two instances side by side would not see each other's changes.
 
+## Move from Outline
+
+1. Set up Mindframe and invite your team. Authors and mentions are matched to people by email address, and only during the import.
+2. In Outline, go to **Settings, Export** and export the workspace as **JSON**, with attachments. Tick private collections if you want them.
+3. In Mindframe, an administrator opens **Settings, Import**, chooses what happens to private collections, and chooses the zip file.
+
+| In Outline | In Mindframe |
+|---|---|
+| Collection | A page at the top level, with the documents below it in the same order |
+| Collection open to everyone, to read or to write | Open to the workspace, with view or edit access |
+| Private collection | Your choice: private to the person who imports it (the default), open to the workspace, or left out. Who had access is not in the export |
+| Text, tables, notices, toggles, code, math, embeds, mentions, links between documents, dates | The same |
+| Attachments | Kept in Mindframe, on every page that uses them |
+| Collection and document icons | The closest emoji |
+| Heading 4 | Heading 3 |
+| Table cell colors, uploaded emoji, Mermaid diagrams | Not kept; diagrams stay as code |
+| Comments, old versions, drafts, templates, archived documents, share links, members and groups | Not in Outline's export |
+
+The import adds everything or nothing, and tells you at the end what needs attention. Importing again adds a second copy. Backups can be up to 5 GB; `MAX_IMPORT_MB` changes that. If a proxy stands in front of Mindframe, it has to allow uploads of that size.
+
+## Private pages
+
+Everyone has a private space, for pages that only they can see until they share them. An administrator can turn that off for the whole workspace in **Settings, Workspace**. Then:
+
+- New pages, copies and imports go to the workspace, and pages cannot be moved to a private space. Guests add pages inside the pages shared with them.
+- Private pages that already exist stay private and can still be edited. Their owners can move them to the workspace. Administrators do not get to see them.
+- A page inside another one can still be limited to chosen people.
+
 ## Sign-in
 
 ### Accounts in Mindframe

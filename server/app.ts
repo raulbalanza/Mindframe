@@ -6,6 +6,7 @@ import type { Mailer } from "./lib/mail.ts";
 import type { RateLimiter } from "./lib/rate-limit.ts";
 import type { Storage } from "./lib/storage.ts";
 import type { Oidc } from "./auth/oidc.ts";
+import type { Importer } from "./outline/index.ts";
 
 /** Everything a request handler may need. */
 export interface App {
@@ -17,4 +18,5 @@ export interface App {
   storage: Storage;
   oidc: Oidc;
   limiter: RateLimiter;
+  importer: Importer;
 }

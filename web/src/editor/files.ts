@@ -2,11 +2,9 @@ import { Extension, type Editor } from "@tiptap/core";
 import { DOMParser as SchemaParser, Fragment, type Node, type ResolvedPos } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { isShownImage } from "../../../shared/files.ts";
 import { uploadFile } from "../lib/api.ts";
 import { toast } from "../ui/toast.tsx";
-
-/** Images every browser can show. Others, such as HEIC and TIFF, are added as files. */
-const SHOWN = /^image\/(png|jpeg|gif|webp|avif|svg\+xml)$/;
 
 /**
  * Where something goes once it is uploaded: at a block, found again by its id. Positions would not do,
@@ -126,7 +124,7 @@ export function addFiles(editor: Editor, pageId: string, files: File[], where?: 
         if (editor.isDestroyed) return toast(`${file.name} was not added, because you left the page during the upload.`, { bad: true });
         const id = crypto.randomUUID();
         const { imageBlock, fileBlock } = editor.schema.nodes;
-        const block = SHOWN.test(saved.mime)
+        const block = isShownImage(saved.mime)
           ? imageBlock!.create({ id, fileid: saved.id })
           : fileBlock!.create({ id, fileid: saved.id, name: saved.name, size: saved.size, mime: saved.mime });
         editor.view.dispatch(editor.state.tr.insert(positionOf(editor.state, place, [block]), block));

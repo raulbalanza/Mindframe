@@ -78,9 +78,10 @@ export function useSetFavorite() {
   );
 }
 
+/** Import files into a page, or to where new pages go when there is none. */
 export function useImport() {
   const navigate = useNavigate();
-  return (parentId: string | null, section: "workspace" | "private") => {
+  return (parentId: string | null) => {
     const input = document.createElement("input");
     input.type = "file";
     input.accept = ".md,.markdown,.txt,.csv";
@@ -89,7 +90,7 @@ export function useImport() {
       const files = await Promise.all([...(input.files ?? [])].map(async (file) => ({ name: file.name, content: await file.text() })));
       if (!files.length) return;
       try {
-        const { ids } = await client.pages.import.mutate({ parentId, section, files });
+        const { ids } = await client.pages.import.mutate({ parentId, files });
         await refreshTree();
         toast(ids.length === 1 ? "Imported 1 page" : `Imported ${ids.length} pages`);
         navigate(`/p/${ids[0]}`);

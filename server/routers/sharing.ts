@@ -8,7 +8,7 @@ import { getWorkspace } from "../auth/accounts.ts";
 import { pageGrants, pages, shares, users } from "../db/index.ts";
 import { badRequest, notFound } from "../lib/errors.ts";
 import { notify } from "../notify.ts";
-import { claim, loadDatabase } from "../pages.ts";
+import { claim, loadDatabase, requirePrivateSpace } from "../pages.ts";
 import { authed, publicProcedure, router, type Context } from "../trpc.ts";
 import { loadRows } from "./databases.ts";
 
@@ -61,6 +61,7 @@ export const sharingRouter = router({
       const page = await requirePage(ctx.db, ctx.user, input.id, "full");
       if (input.access === "inherit" && !page.parentId) throw badRequest("A page at the top level has nothing to inherit from.");
       if (input.access === "workspace" && ctx.user.role === "guest") throw badRequest("Guests cannot open a page to the workspace.");
+      if (input.access === "private" && !page.parentId) await requirePrivateSpace(ctx.db, page);
       const change = input.access === page.access ? {} : await claim(ctx.db, ctx.user, page, input.access);
       await ctx.db
         .update(pages)

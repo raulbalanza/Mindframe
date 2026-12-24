@@ -22,6 +22,7 @@ import { registerFiles } from "./files.ts";
 import { createMailer } from "./lib/mail.ts";
 import { RateLimiter } from "./lib/rate-limit.ts";
 import { createStorage, removeFiles } from "./lib/storage.ts";
+import { Importer, registerOutlineImport } from "./outline/index.ts";
 import { destroyPages } from "./pages.ts";
 import { appRouter, type AppRouter } from "./routers/index.ts";
 import { createContext } from "./trpc.ts";
@@ -60,6 +61,7 @@ export async function createServer(env: Env, options: { logger?: boolean; connec
     storage: createStorage(env),
     oidc: new Oidc({ env, db }),
     limiter: new RateLimiter(),
+    importer: new Importer(),
   };
   const server = Fastify({
     logger: options.logger ? { level: "info", redact: ["req.headers.cookie"] } : false,
@@ -119,6 +121,7 @@ export async function createServer(env: Env, options: { logger?: boolean; connec
   app.oidc.register(server);
   registerFiles(server, app);
   registerExport(server, app);
+  registerOutlineImport(server, app);
   server.get("/health", async (_request, reply) => {
     try {
       await db.execute(sql`select 1`);
@@ -139,7 +142,7 @@ export async function createServer(env: Env, options: { logger?: boolean; connec
       },
     });
     server.setNotFoundHandler((request, reply) => {
-      const wantsPage = request.method === "GET" && !/^\/(trpc|files|auth|assets|export)\//.test(request.url);
+      const wantsPage = request.method === "GET" && !/^\/(trpc|files|auth|assets|export|import)\//.test(request.url);
       if (!wantsPage) return reply.code(404).send({ message: "Not found" });
       if (request.url.startsWith("/s/")) reply.header("X-Robots-Tag", "noindex");
       return reply.header("Cache-Control", "no-cache").sendFile("index.html");

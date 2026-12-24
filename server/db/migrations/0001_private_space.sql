@@ -1,0 +1,1 @@
+ALTER TABLE "workspace" ADD COLUMN "private_space" boolean DEFAULT true NOT NULL;

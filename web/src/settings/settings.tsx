@@ -9,6 +9,7 @@ import { applyTheme, theme, type Theme } from "../lib/store.ts";
 import { Avatar, CommitInput, copyText, Dialog, EmojiPicker, Logo, Popover, Switch } from "../ui/kit.tsx";
 import { toast } from "../ui/toast.tsx";
 import { Screen } from "../shell/home.tsx";
+import { ImportFromOutline } from "./import.tsx";
 
 type Status = Outputs["auth"]["status"];
 const ROLE_LABELS: Record<Role, string> = { admin: "Administrator", member: "Member", guest: "Guest" };
@@ -19,7 +20,7 @@ export function SettingsScreen({ status }: { status: Status }) {
   const me = useMe();
   if (!tab) return <Navigate to="/settings/account" replace />;
   const admin = me.role === "admin";
-  if (!["account", ...(admin ? ["members", "workspace"] : [])].includes(tab)) return <Navigate to="/settings/account" replace />;
+  if (!["account", ...(admin ? ["members", "workspace", "import"] : [])].includes(tab)) return <Navigate to="/settings/account" replace />;
   return (
     <Screen title="Settings">
       <div className="plain">
@@ -28,10 +29,12 @@ export function SettingsScreen({ status }: { status: Status }) {
           <NavLink to="/settings/account">Your account</NavLink>
           {admin && <NavLink to="/settings/members">Members</NavLink>}
           {admin && <NavLink to="/settings/workspace">Workspace</NavLink>}
+          {admin && <NavLink to="/settings/import">Import</NavLink>}
         </nav>
         {tab === "account" && <Account status={status} />}
         {tab === "members" && <Members status={status} />}
         {tab === "workspace" && <Workspace status={status} />}
+        {tab === "import" && <ImportFromOutline />}
       </div>
     </Screen>
   );
@@ -226,6 +229,13 @@ function Workspace({ status }: { status: Status }) {
             <EmojiPicker onPick={(icon) => { update.mutate({ icon }); setPicking(false); }} onRemove={workspace.icon ? () => { update.mutate({ icon: null }); setPicking(false); } : undefined} />
           </Popover>
           <div><CommitInput aria-label="Workspace name" style={{ maxWidth: 320 }} value={workspace.name} maxLength={100} onCommit={(name) => name.trim() && update.mutate({ name })} /></div>
+        </div>
+      </section>
+      <section>
+        <h2>Pages</h2>
+        <div className="setting">
+          <div><span className="label">Private pages</span><p className="hint">Everyone has a private space, for pages that only they can see until they share them. When off, new pages go to the workspace. Private pages that already exist stay private.</p></div>
+          <Switch label="Private pages" checked={workspace.privateSpace} onChange={(privateSpace) => update.mutate({ privateSpace })} />
         </div>
       </section>
       <section>

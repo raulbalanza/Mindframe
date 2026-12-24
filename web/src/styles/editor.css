@@ -104,6 +104,8 @@
 .mention { white-space: nowrap; }
 .mention.user { color: var(--pine-ink); font-weight: 550; }
 .mention.date { color: var(--ink-2); }
+/* "page" is also the class of the page itself. */
+.mention.page { max-width: none; margin: 0; padding: 0; }
 .mention.page a { display: inline-flex; align-items: baseline; gap: 3px; text-decoration: none; font-weight: 550; max-width: 100%; }
 .mention.page a > span:last-child { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
 .mention .page-icon svg { align-self: center; translate: 0 2px; }

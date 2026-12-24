@@ -15,6 +15,7 @@ export default defineConfig({
       "/files": server,
       "/auth": server,
       "/export": server,
+      "/import": server,
       "/live": { target: server, ws: true },
     },
   },

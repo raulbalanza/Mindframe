@@ -31,6 +31,8 @@ export const workspace = pgTable(
     name: text("name").notNull(),
     icon: text("icon"),
     openSignup: boolean("open_signup").notNull().default(false),
+    /** Whether people can keep pages of their own at the top level. Existing ones stay when this is turned off. */
+    privateSpace: boolean("private_space").notNull().default(true),
     createdAt: createdAt(),
   },
   (table) => [check("workspace_single_row", sql`${table.id} = 1`)],

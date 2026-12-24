@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
-  ChevronRight, Database, FileText, FileUp, Home, Inbox, LayoutTemplate, Lock, LogOut, Moon, MoreHorizontal, PanelLeftClose, Plus, Search, Settings, Star, Trash2, Copy, Monitor, Sun, UserPlus,
+  ChevronRight, Database, FileText, FileUp, FolderInput, Home, Inbox, LayoutTemplate, Lock, LogOut, Moon, MoreHorizontal, PanelLeftClose, Plus, Search, Settings, Star, Trash2, Copy, Monitor, Sun, UserPlus,
 } from "lucide-react";
 import { useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { Link, NavLink, useNavigate, useParams } from "react-router";
@@ -9,7 +9,7 @@ import { byPosition } from "../../../shared/order.ts";
 import { useCreatePage, useDuplicatePage, useImport, useSetFavorite, useTrashPage } from "../lib/actions.ts";
 import { api, client, queryClient, type Outputs, type TreePage } from "../lib/api.ts";
 import { modifier, titleOf } from "../lib/format.ts";
-import { useMe } from "../lib/session.tsx";
+import { useCanAddPages, useMe, usePrivateSpace } from "../lib/session.tsx";
 import { applyTheme, expandedPages, sidebarOpen, stored, theme, type Theme } from "../lib/store.ts";
 import { Avatar, IconButton, Logo, Menu, MenuItem, MenuLine, MenuTitle, PageIcon, Popover } from "../ui/kit.tsx";
 import { InboxPanel } from "./inbox.tsx";
@@ -34,14 +34,17 @@ export function Sidebar({ status, onSearch }: { status: Outputs["auth"]["status"
     for (const list of map.values()) list.sort(byPosition);
     return map;
   }, [tree]);
-  const newPage = (section: "workspace" | "private") => create.mutate({ section });
+  const newPage = (section?: "workspace" | "private") => create.mutate({ section });
+  const privateSpace = usePrivateSpace();
+  const canAdd = useCanAddPages();
+  const ownPages = children.get("section:private");
 
   return (
     <nav className="sidebar" aria-label="Sidebar">
       <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
         <WorkspaceMenu status={status} />
         <IconButton label="Close sidebar" keys={`${modifier}\\`} onClick={() => sidebarOpen.set(false)}><PanelLeftClose size={17} /></IconButton>
-        <IconButton label="New private page" onClick={() => newPage("private")}><Plus size={18} /></IconButton>
+        {canAdd && <IconButton label={privateSpace ? "New private page" : "New page"} onClick={() => newPage()}><Plus size={18} /></IconButton>}
       </div>
       <button type="button" className="nav-item" onClick={onSearch}><Search size={16} />Search<kbd>{modifier}K</kbd></button>
       <NavLink to="/" end className="nav-item"><Home size={16} />Home</NavLink>
@@ -68,10 +71,13 @@ export function Sidebar({ status, onSearch }: { status: Outputs["auth"]["status"
             <Branch pages={children.get("section:shared")} all={children} depth={0} section="shared" />
           </TreeSection>
         )}
-        <TreeSection name="Private" id="private" onAdd={() => newPage("private")} drop="private">
-          <Branch pages={children.get("section:private")} all={children} depth={0} section="private" />
-          {tree && !children.get("section:private") && <p className="tree-empty">Pages here are yours alone.</p>}
-        </TreeSection>
+        {/* Pages from before private pages were turned off stay within reach. */}
+        {(privateSpace || ownPages) && (
+          <TreeSection name="Private" id="private" {...(privateSpace && { onAdd: () => newPage("private"), drop: "private" })}>
+            <Branch pages={ownPages} all={children} depth={0} section="private" />
+            {tree && !ownPages && <p className="tree-empty">Pages here are yours alone.</p>}
+          </TreeSection>
+        )}
       </div>
 
       <NavLink to="/templates" className="nav-item"><LayoutTemplate size={16} />Templates</NavLink>
@@ -85,6 +91,7 @@ function WorkspaceMenu({ status }: { status: Outputs["auth"]["status"] }) {
   const me = useMe();
   const navigate = useNavigate();
   const importFiles = useImport();
+  const canAdd = useCanAddPages();
   const current = theme.use();
   const logout = async () => {
     const { redirect } = await client.auth.logout.mutate();
@@ -112,7 +119,8 @@ function WorkspaceMenu({ status }: { status: Outputs["auth"]["status"] }) {
       </div>
       <MenuLine />
       {me.role === "admin" && <MenuItem icon={<UserPlus size={16} />} onSelect={() => navigate("/settings/members")}>Invite people</MenuItem>}
-      <MenuItem icon={<FileUp size={16} />} onSelect={() => importFiles(null, "private")}>Import Markdown or CSV</MenuItem>
+      {canAdd && <MenuItem icon={<FileUp size={16} />} onSelect={() => importFiles(null)}>Import Markdown or CSV</MenuItem>}
+      {me.role === "admin" && <MenuItem icon={<FolderInput size={16} />} onSelect={() => navigate("/settings/import")}>Import from Outline</MenuItem>}
       <MenuLine />
       <MenuTitle>Appearance</MenuTitle>
       {themes.map(([value, label, icon]) => (
@@ -261,7 +269,7 @@ function PageActions({ page }: { page: TreePage }) {
         <>
           <MenuItem icon={<FileText size={16} />} onSelect={() => create.mutate({ parentId: page.id, addToParent: true })}>New page inside</MenuItem>
           <MenuItem icon={<Database size={16} />} onSelect={() => create.mutate({ parentId: page.id, kind: "database", addToParent: true })}>New database inside</MenuItem>
-          <MenuItem icon={<FileUp size={16} />} onSelect={() => importFiles(page.id, "private")}>Import into this page</MenuItem>
+          <MenuItem icon={<FileUp size={16} />} onSelect={() => importFiles(page.id)}>Import into this page</MenuItem>
           <MenuLine />
         </>
       )}

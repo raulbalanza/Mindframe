@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import { useCreatePage, useImport } from "../lib/actions.ts";
 import { api, queryClient, type Outputs } from "../lib/api.ts";
 import { timeAgo, titleOf } from "../lib/format.ts";
-import { useMe, useMembers } from "../lib/session.tsx";
+import { useCanAddPages, useMe, useMembers } from "../lib/session.tsx";
 import { sidebarOpen } from "../lib/store.ts";
 import { Confirm, IconButton, PageIcon } from "../ui/kit.tsx";
 import { toast } from "../ui/toast.tsx";
@@ -30,17 +30,18 @@ export function Home() {
   const me = useMe();
   const create = useCreatePage();
   const importFiles = useImport();
+  const canAdd = useCanAddPages();
   const { data: recent } = useQuery({ ...api.pages.recent.queryOptions(), staleTime: 0 });
   return (
     <Screen title="Home">
       <div className="home">
         <h1>{greeting()}, {me.name.split(" ")[0]}</h1>
-        <div className="starters">
+        {canAdd && <div className="starters">
           <button type="button" className="button primary" onClick={() => create.mutate({})}><FileText size={16} />New page</button>
           <button type="button" className="button" onClick={() => create.mutate({ kind: "database" })}><Database size={16} />New database</button>
           <Link className="button" to="/templates"><LayoutTemplate size={16} />Use a template</Link>
-          <button type="button" className="button" onClick={() => importFiles(null, "private")}><FileUp size={16} />Import</button>
-        </div>
+          <button type="button" className="button" onClick={() => importFiles(null)}><FileUp size={16} />Import</button>
+        </div>}
         <h2>Recently opened</h2>
         {recent?.length === 0 && <p className="hint">Open a page from the sidebar and it will be listed here next time.</p>}
         <div className="recent">
@@ -59,6 +60,7 @@ export function Home() {
 
 export function TemplatesScreen() {
   const me = useMe();
+  const canAdd = useCanAddPages();
   const { data: templates } = useQuery({ ...api.pages.templates.queryOptions(), staleTime: 0 });
   const create = useCreatePage();
   const trash = useMutation(api.pages.trash.mutationOptions({ onSuccess: () => queryClient.invalidateQueries({ queryKey: api.pages.templates.queryKey() }) }));
@@ -73,7 +75,7 @@ export function TemplatesScreen() {
             <li key={template.id}>
               <PageIcon page={template} size={20} />
               <Link className="main" to={`/p/${template.id}`}>{titleOf(template)}</Link>
-              <button type="button" className="button" disabled={create.isPending} onClick={() => create.mutate({ templateId: template.id })}>Use</button>
+              {canAdd && <button type="button" className="button" disabled={create.isPending} onClick={() => create.mutate({ templateId: template.id })}>Use</button>}
               {me.role !== "guest" && <button type="button" className="button quiet danger" onClick={() => trash.mutate({ id: template.id })}>Remove</button>}
             </li>
           ))}

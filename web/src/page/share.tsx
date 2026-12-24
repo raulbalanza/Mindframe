@@ -3,7 +3,7 @@ import { Building2, Globe, Lock, Share2, UserPlus } from "lucide-react";
 import { useState } from "react";
 import type { Level } from "../../../shared/access.ts";
 import { api, errorText, queryClient, type PageData } from "../lib/api.ts";
-import { useMe, useMembers } from "../lib/session.tsx";
+import { useMe, usePrivateSpace, useMembers } from "../lib/session.tsx";
 import { Avatar, copyText, Popover, Switch } from "../ui/kit.tsx";
 import { toast } from "../ui/toast.tsx";
 
@@ -38,6 +38,7 @@ function SharePanel({ page }: { page: PageData }) {
   const { data } = useQuery(api.sharing.get.queryOptions({ id: page.id }));
   const [query, setQuery] = useState("");
   const [level, setLevel] = useState<Level>("edit");
+  const privateSpace = usePrivateSpace();
   const [inviteLink, setInviteLink] = useState<string | null>(null);
   const refresh = {
     onSuccess: () => {
@@ -101,7 +102,7 @@ function SharePanel({ page }: { page: PageData }) {
         <select className="input bare grow" aria-label="Who can open this page" disabled={!full} value={mode} onChange={(event) => setAccess.mutate({ id: page.id, access: event.target.value as "inherit" })}>
           {data.hasParent && <option value="inherit">Same as the page above</option>}
           <option value="workspace" disabled={me.role === "guest"}>Everyone in the workspace</option>
-          <option value="private">Only people below</option>
+          {(privateSpace || data.hasParent || mode === "private") && <option value="private">Only people below</option>}
         </select>
         {data.effectiveAccess === "workspace" && (
           <LevelSelect label="Access for everyone" value={data.workspaceLevel} disabled={!full || data.inherited} onChange={(next) => setAccess.mutate({ id: page.id, access: "workspace", workspaceLevel: next })} />
