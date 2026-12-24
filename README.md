@@ -1,0 +1,113 @@
+# Mindframe
+
+A self-hosted workspace for documents, wikis and databases, in the spirit of Notion. One deployment is one workspace.
+
+![The starting page](docs/screenshot.png)
+
+- **Pages** nest without limit and hold headings, lists, to-dos, toggles, callouts, columns, tables, code, equations, images, files, embeds and links to other pages. Type `/` to add a block, `@` to mention, or write Markdown.
+- **Databases** show the same rows as a table, board, list, gallery or calendar, with filters, sorts, column totals and relations. Each row is a page.
+- **Files:** paste or drop images and files into a page. They are kept in [Garage](https://garagehq.deuxfleurs.fr).
+- **Together:** live editing with cursors, comments on selected text, mentions, an inbox and version history.
+- **Sharing:** pages are open to the workspace, private, shared with chosen people or guests, or public through a link.
+- **Your data:** import Markdown and CSV, export any page with everything below it as a zip.
+- **Sign-in** with accounts kept in Mindframe, with OpenID Connect (such as Keycloak), or both.
+
+## Run it
+
+You need Docker.
+
+```sh
+cat > .env <<EOF
+APP_URL=https://notes.example.com
+POSTGRES_PASSWORD=$(openssl rand -hex 24)
+S3_ACCESS_KEY=GK$(openssl rand -hex 12)
+S3_SECRET_KEY=$(openssl rand -hex 32)
+EOF
+docker compose up -d --build
+```
+
+Mindframe listens on `127.0.0.1:3000`. Set `PUBLISH=0.0.0.0:3000` to change that. Open `APP_URL` right away: **the first person to sign in sets up the workspace and becomes its administrator.**
+
+`APP_URL` has to be the exact address in the browser. To try it on your own machine, use `http://localhost:3000`.
+
+Behind a reverse proxy, set `TRUST_PROXY=true` and let WebSocket connections through (path `/live`). With Caddy this is all it takes:
+
+```
+notes.example.com {
+    reverse_proxy 127.0.0.1:3000
+}
+```
+
+Every setting is explained in [.env.example](.env.example).
+
+### Files
+
+`docker compose` starts Garage next to Mindframe and creates its bucket and key from the two `S3_` lines above. The keys must keep that form: `GK` and 24 hexadecimal digits, and 64 hexadecimal digits. Garage is not reachable from outside. People get files through Mindframe, which checks that they may see the page.
+
+Files can be up to 50 MB; change that with `MAX_UPLOAD_MB`. If you have a Garage already, or another storage that speaks S3, put its address, bucket and region into the `app` service in `docker-compose.yml` and remove the `garage` service.
+
+### Backups
+
+Save the Postgres database (`docker compose exec postgres pg_dump -U mindframe mindframe`) and the `garage` volume. Database migrations run by themselves when a new version starts.
+
+Run one instance of the app. Live editing keeps open documents in memory, so two instances side by side would not see each other's changes.
+
+## Sign-in
+
+### Accounts in Mindframe
+
+People join by invitation from **Settings, Members**. With `SMTP_URL` set, invitations and password resets go out by email. Without it, an administrator gets a link to pass on. An administrator can also allow open sign-up in **Settings, Workspace**.
+
+### Keycloak
+
+1. In your realm, create a client with type *OpenID Connect*. Turn on *Client authentication* and keep *Standard flow*.
+2. Set *Valid redirect URIs* to `https://notes.example.com/auth/oidc/callback` and *Valid post logout redirect URIs* to `https://notes.example.com/login`.
+3. Copy the secret from the *Credentials* tab, and add to `.env`:
+
+   ```sh
+   OIDC_ISSUER=https://keycloak.example.com/realms/your-realm
+   OIDC_CLIENT_ID=mindframe
+   OIDC_CLIENT_SECRET=...
+   OIDC_NAME=Keycloak
+   ```
+
+The issuer address has to work both from the browser and from inside the container.
+
+Who gets in:
+
+| Setting | Effect |
+|---|---|
+| `OIDC_AUTO_PROVISION=false` | Only people with an invitation can join |
+| `OIDC_ALLOWED_DOMAINS=example.com` | Only verified addresses at these domains can join without an invitation |
+| `OIDC_ROLE_CLAIM=groups` with `OIDC_REQUIRED_VALUES=staff` | Only members of the group can sign in |
+| `OIDC_ROLE_CLAIM=groups` with `OIDC_ADMIN_VALUES=mindframe-admins` | The group decides who is an administrator, checked at every sign-in |
+| `PASSWORD_LOGIN=false` | Single sign-on is the only way in |
+
+For groups, add a *Group Membership* mapper to the client's dedicated scope, with the claim name `groups` and *Full group path* turned off. Realm roles work too: `OIDC_ROLE_CLAIM=realm_access.roles`, with *Add to ID token* or *Add to userinfo* turned on for that mapper.
+
+If somebody already has a Mindframe account with the same email address, the two are joined only when Keycloak marks the address as **verified**. Otherwise they sign in with their password and choose **Connect** in their settings. This keeps anyone from taking over an account by typing its address into Keycloak.
+
+Other OpenID Connect providers work the same way with their own issuer address.
+
+## Develop
+
+You need Node 22 and Docker.
+
+```sh
+npm install
+docker compose -f docker-compose.dev.yml up -d   # Postgres, Garage, and a Keycloak with test users
+npm run dev                                      # http://localhost:5173
+```
+
+The first run copies `.env.example` to `.env`, which already points to the Keycloak above. Its test users are `olivia` (password `olivia`, verified email, in `mindframe-admins`) and `noah` (password `noah`, email not verified).
+
+| Command | |
+|---|---|
+| `npm test` | Unit and API tests, on an in-memory Postgres |
+| `npm run build && npm run test:e2e` | Browser tests with Chrome. They need the services above and use a database and a bucket called `e2e` |
+| `npm run typecheck` | |
+| `npm run db:generate` | Write a migration after changing `server/db/schema.ts` |
+
+- `shared/`: rules used on both sides, such as access levels, database filters and the document format
+- `server/`: Fastify and tRPC on Postgres, with Hocuspocus and Yjs for live editing
+- `web/`: React, with Tiptap for the editor

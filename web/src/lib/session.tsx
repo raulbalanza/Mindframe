@@ -1,0 +1,25 @@
+import { useQuery } from "@tanstack/react-query";
+import { createContext, use, useMemo, type ReactNode } from "react";
+import { api, type Me, type Member } from "./api.ts";
+
+export const SessionContext = createContext<Me | null>(null);
+
+/** The signed-in person. Only for screens behind the sign-in. */
+export function useMe(): Me {
+  const me = use(SessionContext);
+  if (!me) throw new Error("Nobody is signed in");
+  return me;
+}
+
+export function useMembers() {
+  const signedIn = use(SessionContext) !== null;
+  const { data } = useQuery({ ...api.members.list.queryOptions(), enabled: signedIn });
+  return useMemo(() => {
+    const all: Member[] = data ?? [];
+    return { all, active: all.filter((member) => !member.deactivated), byId: new Map(all.map((member) => [member.id, member])) };
+  }, [data]);
+}
+
+export function SessionProvider({ me, children }: { me: Me; children: ReactNode }) {
+  return <SessionContext value={me}>{children}</SessionContext>;
+}

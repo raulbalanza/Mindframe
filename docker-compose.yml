@@ -1,0 +1,58 @@
+# Runs Mindframe with its database and Garage, which keeps the uploaded files. Settings come from .env; see README.md.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${PUBLISH:-127.0.0.1:3000}:3000"
+    env_file: .env
+    environment:
+      PORT: "3000"
+      DATABASE_URL: postgres://mindframe:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/mindframe
+      S3_ENDPOINT: http://garage:3900
+      S3_BUCKET: mindframe
+      S3_REGION: garage
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY in .env}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      garage:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mindframe
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: mindframe
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mindframe"]
+      interval: 5s
+      retries: 20
+
+  # Not published: people get files through Mindframe, which checks who may see them.
+  garage:
+    image: dxflrs/garage:v2.4.1
+    restart: unless-stopped
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    environment:
+      GARAGE_DEFAULT_BUCKET: mindframe
+      GARAGE_DEFAULT_ACCESS_KEY: ${S3_ACCESS_KEY}
+      GARAGE_DEFAULT_SECRET_KEY: ${S3_SECRET_KEY}
+      # Only used inside this container, where Garage talks to itself.
+      GARAGE_RPC_SECRET: ${S3_SECRET_KEY}
+    volumes:
+      - ./garage.toml:/etc/garage.toml:ro
+      - garage:/var/lib/garage
+    healthcheck:
+      test: ["CMD", "/garage", "bucket", "info", "mindframe"]
+      interval: 5s
+      retries: 20
+
+volumes:
+  garage:
+  postgres:

@@ -1,0 +1,20 @@
+import { createCaller, router } from "../trpc.ts";
+import { authRouter } from "./auth.ts";
+import { commentsRouter, notificationsRouter } from "./comments.ts";
+import { databasesRouter } from "./databases.ts";
+import { membersRouter } from "./members.ts";
+import { pagesRouter } from "./pages.ts";
+import { publicRouter, sharingRouter } from "./sharing.ts";
+
+export const appRouter = router({
+  auth: authRouter,
+  members: membersRouter,
+  pages: pagesRouter,
+  databases: databasesRouter,
+  sharing: sharingRouter,
+  comments: commentsRouter,
+  notifications: notificationsRouter,
+  public: publicRouter,
+});
+export type AppRouter = typeof appRouter;
+export const callerFactory = createCaller(appRouter);

@@ -1,0 +1,77 @@
+/*
+ * The app is a sheet of paper mounted in a sage mat. Pine marks what is
+ * active, ochre marks what people said (comments, unread, selection).
+ */
+:root {
+  color-scheme: light dark;
+
+  --mat: light-dark(#dfe5dd, #131916);
+  --mat-hover: light-dark(#d1d9cf, #1f2824);
+  --mat-active: light-dark(#c4cfc3, #2a3630);
+  --paper: light-dark(#ffffff, #1b2320);
+  --raised: light-dark(#ffffff, #26302c);
+  --well: light-dark(#f2f5f1, #232c28);
+  --hover: light-dark(#e9eee8, #2c3732);
+  --line: light-dark(#dde3db, #303b36);
+  --line-strong: light-dark(#b9c4b8, #4a5851);
+
+  --ink: light-dark(#17211c, #e6ece8);
+  --ink-2: light-dark(#4d5b53, #a9b7af);
+  --ink-3: light-dark(#6c7a72, #84938b);
+
+  --pine: light-dark(#1d5c49, #7fc7ae);
+  --pine-strong: light-dark(#154636, #a0dbc6);
+  --pine-wash: light-dark(#dcebe4, #22382f);
+  --on-pine: light-dark(#ffffff, #0f1a16);
+  --ochre: light-dark(#c98a12, #e3b04b);
+  --ochre-wash: light-dark(#fbeecb, #4a3a17);
+  --danger: light-dark(#a83232, #ee9a8f);
+  --danger-wash: light-dark(#f9e4e1, #45231f);
+
+  --gray: light-dark(#5a655f, #a9b7af);
+  --gray-wash: light-dark(#e6eae5, #35403b);
+  --clay: light-dark(#94472a, #eba586);
+  --clay-wash: light-dark(#f8e0d5, #4a2b1f);
+  --ochre-ink: light-dark(#7d5606, #e8c16c);
+  --moss: light-dark(#53661a, #bfd07c);
+  --moss-wash: light-dark(#e6edca, #343d1b);
+  --pine-ink: light-dark(#17624b, #86d0b6);
+  --pine-tint: light-dark(#d3eadf, #1f4336);
+  --sky: light-dark(#1c5f82, #8cc8e8);
+  --sky-wash: light-dark(#d7eaf5, #1d3c4c);
+  --indigo: light-dark(#474a9e, #b0b3f4);
+  --indigo-wash: light-dark(#e2e3f7, #30325a);
+  --plum: light-dark(#7a3d83, #dda8e4);
+  --plum-wash: light-dark(#f2dff4, #46284b);
+  --rose: light-dark(#9c3157, #f0a3bd);
+  --rose-wash: light-dark(#f9dce6, #4c2333);
+
+  --text: "Hanken Grotesk Variable", system-ui, sans-serif;
+  --display: "Familjen Grotesk Variable", "Hanken Grotesk Variable", system-ui, sans-serif;
+  --mono: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  --float: 0 0 0 1px light-dark(rgb(23 33 28 / 0.1), rgb(255 255 255 / 0.09)), 0 10px 32px -8px light-dark(rgb(23 40 32 / 0.28), rgb(0 0 0 / 0.7));
+  --sidebar: 268px;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+[data-ink="gray"], .tag[data-color="gray"] { color: var(--gray); }
+[data-ink="clay"], .tag[data-color="clay"] { color: var(--clay); }
+[data-ink="ochre"], .tag[data-color="ochre"] { color: var(--ochre-ink); }
+[data-ink="moss"], .tag[data-color="moss"] { color: var(--moss); }
+[data-ink="pine"], .tag[data-color="pine"] { color: var(--pine-ink); }
+[data-ink="sky"], .tag[data-color="sky"] { color: var(--sky); }
+[data-ink="indigo"], .tag[data-color="indigo"] { color: var(--indigo); }
+[data-ink="plum"], .tag[data-color="plum"] { color: var(--plum); }
+[data-ink="rose"], .tag[data-color="rose"] { color: var(--rose); }
+
+[data-wash="gray"], [data-color="gray"] { background-color: var(--gray-wash); }
+[data-wash="clay"], [data-color="clay"] { background-color: var(--clay-wash); }
+[data-wash="ochre"], [data-color="ochre"] { background-color: var(--ochre-wash); }
+[data-wash="moss"], [data-color="moss"] { background-color: var(--moss-wash); }
+[data-wash="pine"], [data-color="pine"] { background-color: var(--pine-tint); }
+[data-wash="sky"], [data-color="sky"] { background-color: var(--sky-wash); }
+[data-wash="indigo"], [data-color="indigo"] { background-color: var(--indigo-wash); }
+[data-wash="plum"], [data-color="plum"] { background-color: var(--plum-wash); }
+[data-wash="rose"], [data-color="rose"] { background-color: var(--rose-wash); }

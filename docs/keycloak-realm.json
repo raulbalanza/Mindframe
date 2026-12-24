@@ -1,0 +1,60 @@
+{
+  "realm": "mindframe",
+  "enabled": true,
+  "sslRequired": "none",
+  "groups": [{ "name": "mindframe-admins" }, { "name": "staff" }],
+  "users": [
+    {
+      "username": "olivia",
+      "enabled": true,
+      "email": "olivia@example.com",
+      "emailVerified": true,
+      "firstName": "Olivia",
+      "lastName": "Reyes",
+      "credentials": [{ "type": "password", "value": "olivia" }],
+      "groups": ["/mindframe-admins", "/staff"]
+    },
+    {
+      "username": "noah",
+      "enabled": true,
+      "email": "noah@example.com",
+      "emailVerified": false,
+      "firstName": "Noah",
+      "lastName": "Lind",
+      "credentials": [{ "type": "password", "value": "noah" }],
+      "groups": ["/staff"]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "mindframe",
+      "name": "Mindframe",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "mindframe-dev-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:5173/auth/oidc/callback", "http://localhost:3000/auth/oidc/callback", "http://localhost:3100/auth/oidc/callback"],
+      "webOrigins": ["+"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/login##http://localhost:3000/login##http://localhost:3100/login"
+      },
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ]
+}
