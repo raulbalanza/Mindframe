@@ -1,8 +1,8 @@
 # Mindframe
 
-A self-hosted workspace for documents, wikis and databases. **One deployment is one workspace**; do not add multi-workspace support. People sign in with native accounts, OIDC (such as Keycloak), or both. `README.md` describes the features, settings and deployment for users; read it for product behavior.
+A self-hosted workspace for documents, wikis and databases. **One deployment is one workspace**; do not add multi-workspace support. People sign in with native accounts, OIDC (such as Keycloak), or both. `README.md` is the overview for users, and `docs/` has the details, one file for each topic; read them for product behavior.
 
-**Never copy code from other products**, and do not mention competing ones in code or documentation. The only exceptions are the imports from other products: their code, their options and their guides in `README.md`.
+**Never copy code from other products**, and do not mention competing ones in code or documentation. The only exceptions are the imports from other products: their code, their options and their guides in `docs/import.md`.
 
 ## Commands
 
@@ -124,4 +124,4 @@ A single ESM TypeScript package on Node 22. Fastify, tRPC, Drizzle on Postgres, 
 - Texts in the interface are plain English in sentence case, say what happened and what to do next, and name things as people know them. Errors for people are `badRequest(...)` on the server and `ExplainedError` in the browser.
 - The logo is drawn twice: `Logo` in `ui/kit.tsx` (follows the theme and the color scheme) and `web/public/icon.svg` (white on pine). `logo.png` (512, repository), `web/public/icon.png` (48), `icon-192.png`, `icon-512.png`, `icon-maskable.png` (512, square corners, mark a little smaller) and `apple-touch-icon.png` (180, square corners, mark a little smaller) are made from the latter; change all of them together.
 - The look: a sheet of paper on a mat, in sage with pine for what is active (or the scheme the workspace chose), ochre for what people said. Everything needs an accessible name; the browser tests find things by it.
-- Describe user-facing changes in `README.md`, and keep this file up to date when something here changes.
+- Describe user-facing changes in the file in `docs/` they belong to, and in `README.md` only what matters to everybody. Give a new file a line in its table. Keep this file up to date when something here changes.

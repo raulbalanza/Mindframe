@@ -95,7 +95,7 @@ export function AppKeys() {
         <div style={{ display: "grid", gap: 14, marginTop: 14 }}>
           <CopyField label="Address" value={data.url} />
           <CopyField label="Key" value={created ?? ""} />
-          <p className="hint" style={{ margin: 0 }}>Apps send it as the header “Authorization: Bearer”, followed by the key. The README of Mindframe has examples.</p>
+          <p className="hint" style={{ margin: 0 }}>Apps send it as the header “Authorization: Bearer”, followed by the key. The documentation of Mindframe has examples, in docs/mcp.md.</p>
         </div>
       </Dialog>
       <Confirm open={!!deleting} title={`Delete the key of ${deleting?.name}?`} text="The app that uses it loses its access at once." action="Delete key" onConfirm={() => remove.mutate({ id: deleting!.id })} onClose={() => setDeleting(null)} />
