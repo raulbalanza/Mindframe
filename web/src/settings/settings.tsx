@@ -10,6 +10,7 @@ import { Avatar, CommitInput, copyText, Dialog, EmojiPicker, Popover, Switch, Wo
 import { toast } from "../ui/toast.tsx";
 import { Screen } from "../shell/home.tsx";
 import { ImportFiles, ImportFromOutline } from "./import.tsx";
+import { AppKeys, Mcp } from "./mcp.tsx";
 import { Sections } from "./sections.tsx";
 
 type Status = Outputs["auth"]["status"];
@@ -31,7 +32,7 @@ export function SettingsScreen({ status }: { status: Status }) {
       </Screen>
     );
   }
-  if (!admin || !["workspace", "members", "import"].includes(tab ?? "")) return <Navigate to="/settings/account" replace />;
+  if (!admin || !["workspace", "members", "import", "mcp"].includes(tab ?? "")) return <Navigate to="/settings/account" replace />;
   return (
     <Screen title="Workspace settings">
       <div className="plain">
@@ -40,9 +41,11 @@ export function SettingsScreen({ status }: { status: Status }) {
           <NavLink to="/settings/workspace">General</NavLink>
           <NavLink to="/settings/members">Members</NavLink>
           <NavLink to="/settings/import">Import</NavLink>
+          <NavLink to="/settings/mcp">MCP</NavLink>
         </nav>
         {tab === "workspace" && <Workspace status={status} />}
         {tab === "members" && <Members status={status} />}
+        {tab === "mcp" && <Mcp />}
         {tab === "import" && <><ImportFromOutline /><ImportFiles /></>}
       </div>
     </Screen>
@@ -117,6 +120,7 @@ function Account({ status }: { status: Status }) {
           </div>
         </section>
       )}
+      {account && <AppKeys />}
       <section>
         <h2>Signed-in devices</h2>
         <ul className="rows">

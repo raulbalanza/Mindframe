@@ -35,6 +35,8 @@ function apply(event: LiveEvent): void {
       break;
     case "sections":
       refresh(api.sections.list.queryKey());
+      refresh(api.mcp.settings.queryKey());
+      refresh(api.mcp.keys.queryKey());
       refresh(api.pages.tree.queryKey());
       break;
     case "workspace":

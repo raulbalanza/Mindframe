@@ -15,7 +15,7 @@ import {
   uuid,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
-import type { AccessMode, Level, Role } from "../../shared/access.ts";
+import type { AccessMode, Level, McpAccess, Role } from "../../shared/access.ts";
 import type { PropertyConfig, PropertyType, PropertyValue, ViewConfig, ViewType } from "../../shared/database.ts";
 
 const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({ dataType: () => "bytea" });
@@ -32,6 +32,8 @@ export const workspace = pgTable(
     /** An emoji. Instead of it, there can be a picture. */
     icon: text("icon"),
     iconFileId: uuid("icon_file_id"),
+    /** Whether apps can connect to `/mcp`, with the keys that people made. */
+    mcpEnabled: boolean("mcp_enabled").notNull().default(false),
     openSignup: boolean("open_signup").notNull().default(false),
     /** Whether people can keep pages of their own at the top level. Existing ones stay when this is turned off. */
     privateSpace: boolean("private_space").notNull().default(true),
@@ -121,11 +123,32 @@ export const passwordResets = pgTable("password_resets", {
   expiresAt: time("expires_at").notNull(),
 });
 
+/** Keys for apps that connect over MCP. An app acts for the person who made its key. */
+export const mcpKeys = pgTable(
+  "mcp_keys",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** SHA-256 of the key. */
+    tokenHash: text("token_hash").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** What the app may do with the private pages of this person. For all others, the section decides. */
+    privateAccess: text("private_access").$type<McpAccess>().notNull().default("none"),
+    createdAt: createdAt(),
+    lastUsedAt: time("last_used_at"),
+  },
+  (table) => [uniqueIndex("mcp_keys_token").on(table.tokenHash), index("mcp_keys_user").on(table.userId)],
+);
+
 /** The groups of pages in the sidebar, all open to every member. Private pages are not in one of these. */
 export const sections = pgTable("sections", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
   position: text("position").notNull(),
+  /** What apps connected over MCP may do with the pages in it. */
+  mcpAccess: text("mcp_access").$type<McpAccess>().notNull().default("none"),
   createdAt: createdAt(),
 });
 
@@ -181,6 +204,8 @@ export const pageContent = pgTable(
     /** The Yjs document. This is the source of truth for the body. */
     state: bytea("state").notNull(),
     text: text("text").notNull().default(""),
+    /** Whether an app connected over MCP wrote this version. */
+    mcp: boolean("mcp").notNull().default(false),
     search: tsvector("search").generatedAlwaysAs(sql`to_tsvector('simple', left("text", 500000))`),
   },
   (table) => [index("page_content_search").using("gin", table.search)],
@@ -348,6 +373,8 @@ export const revisions = pgTable(
     title: text("title").notNull(),
     state: bytea("state").notNull(),
     authorId: uuid("author_id").references(() => users.id, { onDelete: "set null" }),
+    /** Written by an app connected over MCP. */
+    mcp: boolean("mcp").notNull().default(false),
     createdAt: createdAt(),
   },
   (table) => [index("revisions_page").on(table.pageId, table.createdAt)],

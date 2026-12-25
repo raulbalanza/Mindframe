@@ -47,7 +47,7 @@ export function HistoryDialog({ page, canRestore, onClose }: { page: PageData; c
             <button key={entry.id} type="button" className="menu-item" data-selected={entry.id === current} onClick={() => setChosen(entry.id)}>
               <span className="grow">
                 {format(new Date(entry.createdAt), "MMM d, HH:mm")}
-                <small>{byId.get(entry.authorId ?? "")?.name ?? "Mindframe"}</small>
+                <small>{byId.get(entry.authorId ?? "")?.name ?? "Mindframe"}{entry.mcp && ", over MCP"}</small>
               </span>
             </button>
           ))}

@@ -12,7 +12,8 @@ import { getWorkspace } from "../auth/accounts.ts";
 import { badRequest, notFound } from "../lib/errors.ts";
 import { removeFiles } from "../lib/storage.ts";
 import { csvToDatabase } from "../import.ts";
-import { archivedAbove, archivePage, createPage, DEFAULT_DATABASE, defineDatabase, destroyPages, duplicatePage, loadArchive, loadDatabase, movePage, restorePage, trashPage, unarchivePage } from "../pages.ts";
+import { archivedAbove, archivePage, createPage, DEFAULT_DATABASE, defineDatabase, destroyPages, duplicatePage, loadArchive, loadDatabase, movePage, newRowValues, restorePage, trashPage, unarchivePage } from "../pages.ts";
+import { searchPages } from "../search.ts";
 import { hasPrivateSpace, loadSections, placeFor } from "../sections.ts";
 import { decodeDoc } from "../docs.ts";
 import { authed, memberOnly, router } from "../trpc.ts";
@@ -212,13 +213,9 @@ export const pagesRouter = router({
         const properties: Record<string, PropertyValue> = {};
         if (parent?.kind === "database") {
           const { properties: defined } = await loadDatabase(ctx.db, parent.id);
+          Object.assign(properties, newRowValues(defined));
           for (const property of defined) {
-            if (!input.properties || !(property.id in input.properties)) {
-              // A new row starts at the first status, unless it is told otherwise.
-              const first = property.type === "status" && property.config.options?.[0];
-              if (first) properties[property.id] = first.id;
-              continue;
-            }
+            if (!input.properties || !(property.id in input.properties)) continue;
             try {
               properties[property.id] = parseValue(property, input.properties[property.id]);
             } catch (error) {
@@ -396,36 +393,13 @@ export const pagesRouter = router({
   }),
 
   search: authed.input(z.object({ query: z.string().max(200), limit: z.number().int().min(1).max(50).default(20), archived: z.boolean().default(false) })).query(async ({ ctx, input }) => {
-    const words = input.query.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.slice(0, 12) ?? [];
-    if (!words.length) return [];
-    const tsquery = words.map((word) => `${word}:*`).join(" & ");
-    const inTitle = sql.join(words.map((word) => sql`p.title ilike ${`%${word}%`}`), sql` and `);
-    const found = await rows<{ id: string; title: string; icon: string | null; kind: "page" | "database"; parentTitle: string | null; parentId: string | null; snippet: string | null; updatedAt: string; archived: boolean }>(
-      ctx.db,
-      sql`with q as (select to_tsquery('simple', ${tsquery}) as query)
-      select p.id, p.title, p.icon, p.kind, p.updated_at as "updatedAt", p.archived_at is not null as archived, parent.id as "parentId", parent.title as "parentTitle",
-        case when c.search @@ q.query then ts_headline('simple', left(c.text, 100000), q.query,
-          'StartSel=' || chr(1) || ',StopSel=' || chr(2) || ',MaxFragments=1,MaxWords=18,MinWords=8') end as snippet
-      from pages p cross join q
-      left join page_content c on c.page_id = p.id
-      left join pages parent on parent.id = p.parent_id
-      where p.trashed_at is null and not p.is_template and (${input.archived} or p.archived_at is null) and ((${inTitle}) or c.search @@ q.query)
-      order by p.archived_at is not null, (case when ${inTitle} then 1 else 0 end) desc,
-        (case when p.title ilike ${`${words[0]}%`} then 1 else 0 end) desc,
-        coalesce(ts_rank(c.search, q.query), 0) desc, p.updated_at desc
-      limit 200`,
-    );
-    const levels = await levelsFor(ctx.db, ctx.user, [...found.map((page) => page.id), ...found.flatMap((page) => page.parentId ?? [])]);
-    return found
-      .filter((page) => levels.has(page.id))
-      .slice(0, input.limit)
-      .map(({ parentId, parentTitle, ...page }) => ({ ...page, parentTitle: parentId && levels.has(parentId) ? parentTitle || "Untitled" : null }));
+    return searchPages(ctx.db, input, (ids) => levelsFor(ctx.db, ctx.user, ids));
   }),
 
   revisions: authed.input(id).query(async ({ ctx, input }) => {
     await requirePage(ctx.db, ctx.user, input.id, "view");
     return ctx.db
-      .select({ id: revisions.id, title: revisions.title, authorId: revisions.authorId, createdAt: revisions.createdAt })
+      .select({ id: revisions.id, title: revisions.title, authorId: revisions.authorId, mcp: revisions.mcp, createdAt: revisions.createdAt })
       .from(revisions)
       .where(eq(revisions.pageId, input.id))
       .orderBy(desc(revisions.createdAt));

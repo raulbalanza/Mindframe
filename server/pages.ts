@@ -38,6 +38,8 @@ export interface NewPage {
   sectionId?: string | null;
   properties?: Record<string, PropertyValue>;
   body?: JsonNode;
+  /** Written by an app connected over MCP. */
+  mcp?: boolean;
   isTemplate?: boolean;
   afterId?: string | null;
 }
@@ -63,7 +65,7 @@ export async function createPage(db: Db, actor: Actor, input: NewPage): Promise<
       updatedBy: actor.id,
     })
     .returning();
-  if (input.body) await writeInitial(db, page!.id, input.body);
+  if (input.body) await writeInitial(db, page!.id, input.body, input.mcp);
   return page!;
 }
 
@@ -97,6 +99,10 @@ export const DEFAULT_DATABASE = {
   ] satisfies NewProperty[],
   views: [{ name: "Table", type: "table" }] satisfies NewView[],
 };
+
+/** A new row starts at the first status, unless it is told otherwise. */
+export const newRowValues = (properties: { id: string; type: PropertyType; config: PropertyConfig }[]): Record<string, PropertyValue> =>
+  Object.fromEntries(properties.flatMap(({ id, type, config }) => (type === "status" && config.options?.[0] ? [[id, config.options[0].id]] : [])));
 
 export async function loadDatabase(db: Db, databaseId: string) {
   const [properties, views] = await Promise.all([

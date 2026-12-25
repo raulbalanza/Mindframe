@@ -39,6 +39,8 @@ A single ESM TypeScript package on Node 22. Fastify, tRPC, Drizzle on Postgres, 
 - `routers/`: the tRPC API. `trpc.ts`: `publicProcedure`, `authed`, `memberOnly`, `adminOnly`
 - `files.ts`, `export.ts` and `outline/index.ts` are plain HTTP routes (`/files`, `/export`, `/import`), because they stream
 - `auth/`: accounts, sessions, OIDC. `outline/`: backup import (`backup` reads the zip, `convert` the documents, `import` writes)
+- `mcp/`: the endpoint for apps (`/mcp`). `index.ts` checks the key, `tools.ts` has the tools, `reach.ts` says what apps may open, `body.ts` turns changed Markdown back into blocks, `values.ts` does the same for properties
+- `search.ts`: the search, for people and apps
 - `events.ts`: tells browsers what changed. `notify.ts`: inbox
 
 **web/src/**
@@ -58,6 +60,8 @@ A single ESM TypeScript package on Node 22. Fastify, tRPC, Drizzle on Postgres, 
 - Every list of pages has to filter by itself: leave out trashed pages, pages the person cannot open, and usually templates. Archived pages stay out of the tree, favorites, recent pages, backlinks, databases, copies and public links, but can be found in search and exported on their own.
 - After changing permissions, locks, trash or archive, call `docs.recheck(ids)`, so that open documents reconnect with the right permissions.
 
+- An app over MCP acts for the person who made its key (`mcp_keys`, table and router). It can do what they can, at most what `sections.mcpAccess` allows, and with private pages what the key allows (`privateAccess`). Every tool goes through `reachOf` or `requireReach` in `reach.ts`, never `requirePage` alone, and none may change who can see a page. What apps write is marked in `page_content.mcp` and `revisions.mcp`.
+
 **Tree**
 - `trashRootId` and `archiveRootId` name the page that took the others along, so that restoring brings back exactly those. The trash is emptied after 30 days, the archive never.
 - Changes to the structure take `lockTree(tx)` in their transaction. Get positions from `positionFor`; it counts hidden siblings too, so that restored pages do not collide.
@@ -66,7 +70,7 @@ A single ESM TypeScript package on Node 22. Fastify, tRPC, Drizzle on Postgres, 
 - Workspace settings are columns of the single `workspace` row: `openSignup`, `privateSpace`, `favoriteSubpages`, `archiveHierarchy`. Its icon is an emoji (`icon`) or an uploaded picture (`iconFileId`), never both; show it with `WorkspaceIcon`.
 
 **Page bodies**
-- The Yjs state in `page_content` is the source of truth; `text` is only for search. Never write a body to the table while it may be open: use `docs.replace`, `docs.append` or `docs.edit`, and `writeInitial` for new pages. `docs.read` includes unsaved changes.
+- The Yjs state in `page_content` is the source of truth; `text` is only for search. Never write a body to the table while it may be open: use `docs.replace`, `docs.rewrite` (keeps the blocks that did not change), `docs.append` or `docs.edit`, and `writeInitial` for new pages. `docs.read` includes unsaved changes.
 - Live documents are kept in memory, so only one instance of the server may run.
 - Node names and attributes in `shared/editor/schema.ts` are the stored format. Renaming one breaks existing pages.
 - Copying pages replaces UUIDs in bodies by text search, so keep references as plain UUIDs.
@@ -100,6 +104,7 @@ A single ESM TypeScript package on Node 22. Fastify, tRPC, Drizzle on Postgres, 
 
 ## Tests
 
+- `test/mcp.test.ts` talks to `/mcp` with the official client. A new tool needs a test of what it must *not* reach.
 - `test/harness.ts`: `startServer()` gives a complete server, `setup()` creates the administrator, `join(name, role)` adds people. Test permissions here, including what people must *not* see.
 - `e2e/helpers.ts`: `newPage`, `slash`, `body`, `join` (the name becomes the email address, so use plain ASCII). All files share one workspace and run in parallel: use page titles of their own. `setup.ts` signs in first, so do not use `--no-deps`.
 - Tests that change workspace settings go in `e2e/settings.spec.ts`, which runs alone at the end.

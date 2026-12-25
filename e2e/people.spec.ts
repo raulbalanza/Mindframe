@@ -141,7 +141,7 @@ test("the workspace menu is at the top, the own profile at the bottom", async ({
   await page.screenshot({ path: "test-results/shots/menu-workspace.png" });
   await page.getByRole("menuitem", { name: "Workspace settings" }).click();
   await expect(page.getByRole("heading", { name: "Workspace settings" })).toBeVisible();
-  await expect(page.locator(".tabs a")).toHaveText(["General", "Members", "Import"]);
+  await expect(page.locator(".tabs a")).toHaveText(["General", "Members", "Import", "MCP"]);
   await page.locator(".profile-button").click();
   await page.waitForTimeout(250);
   await page.screenshot({ path: "test-results/shots/menu-profile.png" });

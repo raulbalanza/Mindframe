@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { join, newPage } from "./helpers.ts";
+import { body, join, newPage } from "./helpers.ts";
 
 test.describe.configure({ mode: "serial" });
 
@@ -254,4 +254,85 @@ test("use a picture as the icon of the workspace", async ({ page, browser }) => 
   await change.click();
   await page.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(icon(bob)).toHaveCount(0);
+});
+
+test("connect an app over MCP to some sections", async ({ page, request }) => {
+  await page.goto("/settings/mcp");
+  await expect(page.getByRole("textbox", { name: "Address" })).toHaveValue(/\/mcp$/);
+  const turnedOn = page.getByRole("switch", { name: "MCP server" });
+  await expect(turnedOn).not.toBeChecked();
+  await turnedOn.click();
+  await expect(turnedOn).toBeChecked();
+  const nothing = page.getByText("they do not see any section yet");
+  await expect(nothing).toBeVisible();
+  await page.getByRole("link", { name: "their account" }).click();
+  await expect(page.getByRole("heading", { name: "Connected apps" })).toBeInViewport();
+  await page.getByRole("textbox", { name: "Name of the app" }).fill("Laptop");
+  await page.getByRole("button", { name: "Create key" }).click();
+  const dialog = page.getByRole("dialog", { name: "Copy the key now" });
+  const key = await dialog.getByRole("textbox", { name: "Key" }).inputValue();
+  expect(key).toMatch(/^mf_/);
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: "test-results/shots/mcp-key.png" });
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("not used yet")).toBeVisible();
+
+  const call = async (name: string, input: object, token = key) => {
+    const response = await request.post("/mcp", {
+      headers: { authorization: `Bearer ${token}`, accept: "application/json, text/event-stream" },
+      data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: input } },
+    });
+    const text = await response.text();
+    return { status: response.status(), text, data: () => JSON.parse(JSON.parse(text.replace(/^[\s\S]*?data: /, "")).result.content[0].text) };
+  };
+  expect((await call("list_sections", {})).data().sections).toEqual([]);
+  await page.goto("/settings/mcp");
+  await page.getByRole("combobox", { name: "Access to Workspace" }).selectOption({ label: "Read and write" });
+  await expect(nothing).toHaveCount(0);
+  await expect.poll(async () => (await call("list_sections", {})).data().sections.length).toBe(1);
+  const [section] = (await call("list_sections", {})).data().sections;
+  await page.screenshot({ path: "test-results/shots/mcp-settings.png" });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.screenshot({ path: "test-results/shots/mcp-settings-dark.png" });
+  await page.emulateMedia({ colorScheme: "light" });
+
+  // What the app writes appears in front of whoever has the page open, next to what they are writing.
+  const { id } = (await call("create_page", { title: "Written by an app", section: section.id, content: "First line" })).data();
+  await page.getByRole("link", { name: "Written by an app" }).click();
+  await expect(body(page)).toContainText("First line");
+  await body(page).getByText("First line").click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" and mine");
+  await call("append_text", { id, content: "- [ ] From the app" });
+  await expect(body(page).getByRole("checkbox")).toBeVisible();
+  await page.keyboard.type(", still typing");
+  await expect(body(page)).toContainText("First line and mine, still typing");
+  await expect.poll(async () => (await call("read_page", { id })).text).toContain("still typing");
+  await page.getByRole("button", { name: "Page options" }).click();
+  await page.getByRole("menuitem", { name: /history/i }).click();
+  await expect(page.getByRole("dialog")).toContainText("Ada Moreno, over MCP");
+  await page.screenshot({ path: "test-results/shots/mcp-history.png" });
+  await page.keyboard.press("Escape");
+
+  // Private pages only when the person allows it.
+  await page.goto("/settings/account");
+  await expect(page.getByText("last used just now", { exact: false }).first()).toBeVisible();
+  await expect(page.getByText("Sections that apps can use: Workspace (read and write).")).toBeVisible();
+  const mine = page.getByRole("combobox", { name: "Private pages for Laptop" });
+  await mine.selectOption({ label: "Private pages: read" });
+  await expect.poll(async () => (await call("list_sections", {})).data().sections.map((entry: { name: string }) => entry.name)).toContain("Private");
+  await page.getByRole("heading", { name: "Connected apps" }).evaluate((element) => element.scrollIntoView());
+  await page.screenshot({ path: "test-results/shots/mcp-account.png" });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.screenshot({ path: "test-results/shots/mcp-account-dark.png" });
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.getByRole("button", { name: "Delete the key of Laptop" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete key" }).click();
+  await expect(mine).toHaveCount(0);
+  expect((await call("list_sections", {})).status).toBe(401);
+
+  await page.goto("/settings/mcp");
+  await turnedOn.click();
+  await expect(turnedOn).not.toBeChecked();
+  await page.getByRole("combobox", { name: "Access to Workspace" }).selectOption({ label: "No access" });
 });

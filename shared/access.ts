@@ -14,6 +14,10 @@ export type Role = (typeof ROLES)[number];
 export const ACCESS_MODES = ["inherit", "workspace", "private"] as const;
 export type AccessMode = (typeof ACCESS_MODES)[number];
 
+/** What apps connected over MCP may do in a section, or with private pages. */
+export const MCP_ACCESS = ["none", "read", "write"] as const;
+export type McpAccess = (typeof MCP_ACCESS)[number];
+
 export function atLeast(level: Level | null | undefined, required: Level): boolean {
   return level != null && LEVELS.indexOf(level) >= LEVELS.indexOf(required);
 }

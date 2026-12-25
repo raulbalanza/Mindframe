@@ -110,6 +110,9 @@ button.twist:hover { background: var(--mat-active); }
 .sections { list-style: none; padding: 0; margin: 0; width: min(460px, 100%); display: grid; gap: 6px; }
 .sections li { display: flex; align-items: center; gap: 2px; }
 .sections .input { flex: 1; min-width: 0; margin-right: 4px; }
+.sections.access { width: 100%; }
+.sections.access li { justify-content: space-between; min-height: 40px; }
+.sections.access select { flex: none; width: 170px; margin: 0; }
 .plain .new-section { display: flex; gap: 8px; width: min(460px, 100%); }
 .new-section .input { flex: 1; min-width: 0; }
 .new-section .button { white-space: nowrap; }

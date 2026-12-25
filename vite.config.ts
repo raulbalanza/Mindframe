@@ -51,6 +51,8 @@ export default defineConfig({
       "/auth": server,
       "/export": server,
       "/import": server,
+      "/mcp": server,
+      "/.well-known": server,
       "/live": { target: server, ws: true },
     },
   },

@@ -22,6 +22,7 @@ import { registerFiles } from "./files.ts";
 import { createMailer } from "./lib/mail.ts";
 import { RateLimiter } from "./lib/rate-limit.ts";
 import { createStorage, removeFiles } from "./lib/storage.ts";
+import { registerMcp } from "./mcp/index.ts";
 import { Importer, registerOutlineImport } from "./outline/index.ts";
 import { destroyPages } from "./pages.ts";
 import { appRouter, type AppRouter } from "./routers/index.ts";
@@ -64,7 +65,7 @@ export async function createServer(env: Env, options: { logger?: boolean; connec
     importer: new Importer(),
   };
   const server = Fastify({
-    logger: options.logger ? { level: "info", redact: ["req.headers.cookie"] } : false,
+    logger: options.logger ? { level: "info", redact: ["req.headers.cookie", "req.headers.authorization"] } : false,
     logController: new LogController({ disableRequestLogging: true }),
     trustProxy: env.TRUST_PROXY,
     bodyLimit: 25 * 1024 * 1024,
@@ -122,6 +123,7 @@ export async function createServer(env: Env, options: { logger?: boolean; connec
   registerFiles(server, app);
   registerExport(server, app);
   registerOutlineImport(server, app);
+  registerMcp(server, app);
   server.get("/health", async (_request, reply) => {
     try {
       await db.execute(sql`select 1`);
@@ -142,7 +144,7 @@ export async function createServer(env: Env, options: { logger?: boolean; connec
       },
     });
     server.setNotFoundHandler((request, reply) => {
-      const wantsPage = request.method === "GET" && !/^\/(trpc|files|auth|assets|export|import)\//.test(request.url);
+      const wantsPage = request.method === "GET" && !/^\/(trpc|files|auth|assets|export|import|\.well-known)\//.test(request.url);
       if (!wantsPage) return reply.code(404).send({ message: "Not found" });
       if (request.url.startsWith("/s/")) reply.header("X-Robots-Tag", "noindex");
       return reply.header("Cache-Control", "no-cache").sendFile("index.html");
