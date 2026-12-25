@@ -50,8 +50,18 @@ test("archive a nested page, browse the archive, and restore", async ({ page, br
   expect(links.indexOf("Archive")).toBe(links.indexOf("Trash") - 1);
   await page.getByRole("link", { name: "Archive", exact: true }).click();
   await expect(entry(page, "Garden")).toContainText("not archived");
-  await expect(entry(page, "Garden").getByRole("button")).toHaveCount(0);
+  await expect(entry(page, "Garden").getByRole("button", { name: /Restore/ })).toHaveCount(0);
   await page.screenshot({ path: "test-results/shots/archive.png" });
+  // Pages fold like in the sidebar, and stay that way.
+  await expect(entry(page, "Tomatoes").getByRole("button", { name: /Collapse|Expand/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Collapse Garden" }).click();
+  await expect(entry(page, "Tomatoes")).toHaveCount(0);
+  await page.reload();
+  await expect(entry(page, "Garden")).toBeVisible();
+  await expect(entry(page, "Tomatoes")).toHaveCount(0);
+  await page.screenshot({ path: "test-results/shots/archive-folded.png" });
+  await page.getByRole("button", { name: "Expand Garden" }).click();
+  await expect(entry(page, "Tomatoes")).toBeVisible();
 
   await page.keyboard.press("ControlOrMeta+k");
   await page.getByRole("textbox", { name: "Search pages" }).fill("tomatoes");

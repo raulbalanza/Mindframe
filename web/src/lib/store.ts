@@ -41,5 +41,7 @@ export function applyTheme(): void {
 
 export const sidebarOpen = stored("sidebar", true);
 export const expandedPages = stored<Record<string, boolean>>("expanded", {});
+/** Pages folded in the archive. Unlike in the sidebar everything is open at first, so that nothing is overlooked. */
+export const foldedInArchive = stored<Record<string, boolean>>("archive-folded", {});
 /** The view last used in each database. */
 export const lastViews = stored<Record<string, string>>("views", {});
