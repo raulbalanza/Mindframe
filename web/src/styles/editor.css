@@ -9,8 +9,8 @@
 .document h2 { font-size: 1.375em; margin-top: 1.2em !important; }
 .document h3 { font-size: 1.125em; margin-top: 1em !important; }
 .document .ProseMirror > :first-child { margin-top: 0 !important; }
-.document a { color: inherit; text-decoration-color: var(--pine); text-decoration-thickness: 1.5px; text-underline-offset: 3px; cursor: pointer; }
-.document a:hover { color: var(--pine); }
+.document a { color: inherit; text-decoration-color: var(--accent); text-decoration-thickness: 1.5px; text-underline-offset: 3px; cursor: pointer; }
+.document a:hover { color: var(--accent); }
 .document strong { font-weight: 680; }
 .document :not(pre) > code { font: 0.86em var(--mono); background: var(--well); box-shadow: 0 0 0 1px var(--line); border-radius: 3px; padding: 1px 5px; }
 .document ul, .document ol { padding-left: 1.55em; }
@@ -23,11 +23,11 @@
 .document ul[data-type="taskList"] > li > div { flex: 1; min-width: 0; }
 .document ul[data-type="taskList"] > li[data-checked="true"] > div > p:first-child { color: var(--ink-3); text-decoration: line-through; }
 .document input[type="checkbox"], .check { appearance: none; width: 17px; height: 17px; margin: 0; border: 1.5px solid var(--ink-3); border-radius: 3px; cursor: pointer; display: inline-grid; place-items: center; flex: none; background: var(--paper); }
-.document input[type="checkbox"]:checked, .check:checked { background: var(--pine); border-color: var(--pine); }
-.document input[type="checkbox"]:checked::after, .check:checked::after { content: ""; width: 9px; height: 5px; border: solid var(--on-pine); border-width: 0 0 2px 2px; rotate: -45deg; translate: 0 -1px; }
+.document input[type="checkbox"]:checked, .check:checked { background: var(--accent); border-color: var(--accent); }
+.document input[type="checkbox"]:checked::after, .check:checked::after { content: ""; width: 9px; height: 5px; border: solid var(--on-accent); border-width: 0 0 2px 2px; rotate: -45deg; translate: 0 -1px; }
 .document blockquote { margin: 6px 0; padding-left: 16px; border-left: 3px solid var(--ink); }
 .document hr { border: 0; height: 1px; background: var(--line-strong); margin: 14px 0 !important; }
-.document hr.ProseMirror-selectednode { box-shadow: 0 0 0 2px var(--pine); }
+.document hr.ProseMirror-selectednode { box-shadow: 0 0 0 2px var(--accent); }
 .document [data-wash]:is(p, h1, h2, h3, ul, ol, blockquote) { padding: 4px 10px; border-radius: 4px; }
 .document [data-wash]:is(ul, ol) { padding-left: 1.9em; }
 .document span[data-wash] { border-radius: 3px; padding: 1px 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
@@ -36,8 +36,8 @@
 .document table { border-collapse: collapse; table-layout: fixed; min-width: 50%; }
 .document td, .document th { position: relative; border: 1px solid var(--line-strong); padding: 5px 9px; min-width: 90px; vertical-align: top; text-align: left; }
 .document th { background: var(--well); font-weight: 600; }
-.document .selectedCell::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--pine) 16%, transparent); pointer-events: none; }
-.document .column-resize-handle { position: absolute; right: -2px; top: 0; bottom: 0; width: 3px; background: var(--pine); pointer-events: none; }
+.document .selectedCell::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--accent) 16%, transparent); pointer-events: none; }
+.document .column-resize-handle { position: absolute; right: -2px; top: 0; bottom: 0; width: 3px; background: var(--accent); pointer-events: none; }
 .document .resize-cursor { cursor: col-resize; }
 .table-tools { position: sticky; top: 6px; z-index: 5; width: fit-content; display: flex; align-items: center; background: var(--raised); border-radius: 6px; box-shadow: var(--float); padding: 3px; margin-bottom: 6px; }
 
@@ -71,8 +71,8 @@
 .block-image img { display: block; width: 100%; border-radius: 3px; }
 /* While a block is selected the editor hides the text cursor, also in the fields inside its blocks. */
 .document .ProseMirror-hideselection :is(input, textarea) { caret-color: auto; }
-.document .ProseMirror-hideselection :is(input, textarea)::selection { background: light-dark(#c9e2d7, #35594b); }
-.block-image.selected:not(:has(.caption:focus)) .box { outline: 3px solid var(--pine); outline-offset: 2px; }
+.document .ProseMirror-hideselection :is(input, textarea)::selection { background: var(--selection); }
+.block-image.selected:not(:has(.caption:focus)) .box { outline: 3px solid var(--accent); outline-offset: 2px; }
 .block-image .resize { position: absolute; top: 0; bottom: 0; width: 16px; cursor: ew-resize; touch-action: none; }
 .block-image .resize::after { content: ""; position: absolute; top: calc(50% - 22px); height: 44px; width: 5px; left: 5px; border-radius: 3px; background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35); opacity: 0; transition: opacity 0.12s; }
 .block-image .box:hover .resize::after { opacity: 1; }
@@ -97,7 +97,7 @@
 .block-callout .content { flex: 1; min-width: 0; }
 .block-contents { display: grid; justify-items: start; padding: 6px 0; font-size: 14.5px; color: var(--ink-2); }
 .block-contents button { padding: 3px 0; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
-.block-contents button:hover { color: var(--pine); }
+.block-contents button:hover { color: var(--accent); }
 .block-code { position: relative; background: var(--well); border-radius: 5px; margin: 8px 0; }
 .block-code .bar { position: absolute; top: 5px; right: 6px; display: flex; font-size: 13px; opacity: 0; transition: opacity 0.12s; z-index: 1; }
 .block-code:hover .bar, .block-code:focus-within .bar { opacity: 1; }
@@ -115,14 +115,14 @@
 .inline-math button { border-radius: 3px; padding: 0 2px; }
 .math-input { width: 340px; min-height: 74px; font: 13.5px/1.5 var(--mono); resize: vertical; }
 .mention { white-space: nowrap; }
-.mention.user { color: var(--pine-ink); font-weight: 550; }
+.mention.user { color: var(--accent-ink); font-weight: 550; }
 .mention.date { color: var(--ink-2); }
 /* "page" is also the class of the page itself. */
 .mention.page { max-width: none; margin: 0; padding: 0; }
 .mention.page a { display: inline-flex; align-items: baseline; gap: 3px; text-decoration: none; font-weight: 550; max-width: 100%; }
 .mention.page a > span:last-child { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
 .mention .page-icon svg { align-self: center; translate: 0 2px; }
-.document .ProseMirror-selectednode:not(.block-image, :has(> .block-image)) { outline: 2px solid var(--pine); outline-offset: 1px; border-radius: 4px; }
+.document .ProseMirror-selectednode:not(.block-image, :has(> .block-image)) { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 4px; }
 .document .is-empty::before { content: attr(data-placeholder); float: left; height: 0; color: var(--ink-3); pointer-events: none; }
 .document p.is-empty:not(.is-editor-empty):not(:focus)::before { opacity: 1; }
 
@@ -134,7 +134,7 @@
 .caret > span { position: absolute; bottom: 100%; left: -2px; background: var(--ink); color: var(--paper); font: 600 11.5px/1.3 var(--text); padding: 1px 5px; border-radius: 3px 3px 3px 0; white-space: nowrap; user-select: none; }
 
 .toolbar { display: flex; align-items: center; gap: 1px; background: var(--raised); border-radius: 7px; box-shadow: var(--float); padding: 3px; z-index: 30; }
-.toolbar .active { color: var(--pine); background: var(--pine-wash); }
+.toolbar .active { color: var(--accent); background: var(--accent-wash); }
 .colors { display: grid; gap: 7px; }
 .link-form { display: flex; gap: 6px; width: 380px; max-width: 88vw; }
 .suggestion { width: 268px; max-height: 330px; }

@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gt, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { LEVELS, ROLES, type Level, type Role } from "../../shared/access.ts";
+import { SCHEMES } from "../../shared/colors.ts";
 import { requirePage } from "../access.ts";
 import { countActiveAdmins, getWorkspace, type UserRow } from "../auth/accounts.ts";
 import { files, invites, passwordResets, sessions, users, workspace } from "../db/index.ts";
@@ -116,7 +117,7 @@ export const membersRouter = router({
   }),
 
   updateWorkspace: adminOnly
-    .input(z.object({ name: z.string().trim().min(1).max(100).optional(), icon: z.string().max(16).nullable().optional(), iconFileId: z.uuid().optional(), openSignup: z.boolean().optional(), privateSpace: z.boolean().optional(), favoriteSubpages: z.boolean().optional(), archiveHierarchy: z.boolean().optional() }))
+    .input(z.object({ name: z.string().trim().min(1).max(100).optional(), icon: z.string().max(16).nullable().optional(), iconFileId: z.uuid().optional(), openSignup: z.boolean().optional(), privateSpace: z.boolean().optional(), favoriteSubpages: z.boolean().optional(), archiveHierarchy: z.boolean().optional(), colorScheme: z.enum(SCHEMES).optional() }))
     .mutation(async ({ ctx, input }) => {
       if (input.iconFileId) {
         // Not one from a page: people who cannot open that page would not see the icon.

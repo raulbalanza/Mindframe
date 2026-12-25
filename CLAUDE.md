@@ -50,7 +50,7 @@ A single ESM TypeScript package on Node 22. Fastify, tRPC, Drizzle on Postgres, 
 - `editor/`: `editor.tsx` (live and static documents), `blocks.tsx` (node views), `commands.ts` (slash menu), `files.ts` (paste, drop, uploads), `toolbar.tsx`, `menus.tsx`, `drawing.tsx` and `canvas.tsx` (Excalidraw)
 - `lib/`: `api.ts` (tRPC client, uploads, errors), `actions.ts` (shared mutations), `live.ts` (applies events), `store.ts` (`stored()`, values in localStorage), `session.tsx`
 - `ui/kit.tsx`: use its `Menu`, `Popover`, `Dialog`, `Confirm`, `IconButton`, `Switch` and so on before writing new ones. `ui/toast.tsx`
-- `styles/tokens.css`: all colors, with `light-dark()`. Use the variables, never fixed colors
+- `styles/tokens.css`: all colors, with `light-dark()`. Use the variables, never fixed colors. The color schemes of the workspace (`SCHEMES` in `shared/colors.ts`) are the same colors in another hue, set by `data-scheme`: a new color of the interface has to be added to both blocks. `--accent` is for what is active and follows the scheme; `--pine-ink` and the other named colors are for what people color, and do not
 
 ## Rules that are easy to break
 
@@ -68,7 +68,7 @@ A single ESM TypeScript package on Node 22. Fastify, tRPC, Drizzle on Postgres, 
 - Changes to the structure take `lockTree(tx)` in their transaction. Get positions from `positionFor`; it counts hidden siblings too, so that restored pages do not collide.
 - A database is a page with `kind: "database"`, and its rows are its child pages. Values are in `pages.properties`.
 - The top level is divided into sections (table `sections`), all open to every member; they carry no permissions. `pages.sectionId` counts only at the top level while the access is `workspace`; without one, the page is in the first section. "Private" is not a row in that table: it is every top-level page with `private` access, shown to its owner. In the API a section is an id, `"private"`, or `"workspace"` for the first one.
-- Workspace settings are columns of the single `workspace` row: `openSignup`, `privateSpace`, `favoriteSubpages`, `archiveHierarchy`. Its icon is an emoji (`icon`) or an uploaded picture (`iconFileId`), never both; show it with `WorkspaceIcon`.
+- Workspace settings are columns of the single `workspace` row: `openSignup`, `privateSpace`, `favoriteSubpages`, `archiveHierarchy`, `colorScheme`. Its icon is an emoji (`icon`) or an uploaded picture (`iconFileId`), never both; show it with `WorkspaceIcon`.
 
 **Page bodies**
 - The Yjs state in `page_content` is the source of truth; `text` is only for search. Never write a body to the table while it may be open: use `docs.replace`, `docs.rewrite` (keeps the blocks that did not change), `docs.append` or `docs.edit`, and `writeInitial` for new pages. `docs.read` includes unsaved changes.
@@ -116,6 +116,6 @@ A single ESM TypeScript package on Node 22. Fastify, tRPC, Drizzle on Postgres, 
 
 - Simple, compact code without needless abstraction. Comments say why, not what.
 - Texts in the interface are plain English in sentence case, say what happened and what to do next, and name things as people know them. Errors for people are `badRequest(...)` on the server and `ExplainedError` in the browser.
-- The logo is drawn twice: `Logo` in `ui/kit.tsx` (follows the theme) and `web/public/icon.svg` (white on pine). `logo.png` (512, repository), `web/public/icon.png` (48) and `apple-touch-icon.png` (180, square corners, mark a little smaller) are made from the latter; change all of them together.
-- The look: a sheet of paper on a sage mat, pine for what is active, ochre for what people said. Everything needs an accessible name; the browser tests find things by it.
+- The logo is drawn twice: `Logo` in `ui/kit.tsx` (follows the theme and the color scheme) and `web/public/icon.svg` (white on pine). `logo.png` (512, repository), `web/public/icon.png` (48) and `apple-touch-icon.png` (180, square corners, mark a little smaller) are made from the latter; change all of them together.
+- The look: a sheet of paper on a mat, in sage with pine for what is active (or the scheme the workspace chose), ochre for what people said. Everything needs an accessible name; the browser tests find things by it.
 - Describe user-facing changes in `README.md`, and keep this file up to date when something here changes.

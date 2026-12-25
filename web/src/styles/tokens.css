@@ -1,10 +1,9 @@
 /*
- * The app is a sheet of paper mounted in a sage mat. Pine marks what is
+ * The app is a sheet of paper mounted in a mat. The accent marks what is
  * active, ochre marks what people said (comments, unread, selection).
+ * The mat is sage and the accent pine, unless the workspace chose another scheme.
  */
-:root {
-  color-scheme: light dark;
-
+:root, [data-scheme="pine"] {
   --mat: light-dark(#dfe5dd, #131916);
   --mat-hover: light-dark(#d1d9cf, #1f2824);
   --mat-active: light-dark(#c4cfc3, #2a3630);
@@ -19,10 +18,55 @@
   --ink-2: light-dark(#4d5b53, #a9b7af);
   --ink-3: light-dark(#6c7a72, #84938b);
 
-  --pine: light-dark(#1d5c49, #7fc7ae);
-  --pine-strong: light-dark(#154636, #a0dbc6);
-  --pine-wash: light-dark(#dcebe4, #22382f);
-  --on-pine: light-dark(#ffffff, #0f1a16);
+  --accent: light-dark(#1d5c49, #7fc7ae);
+  --accent-strong: light-dark(#154636, #a0dbc6);
+  --accent-wash: light-dark(#dcebe4, #22382f);
+  --on-accent: light-dark(#ffffff, #0f1a16);
+  --accent-ink: light-dark(#17624b, #86d0b6);
+  --accent-switch: light-dark(#1d5c49, #3e8c72);
+  --selection: light-dark(#c9e2d7, #35594b);
+  --edge: light-dark(#f7f9f6, #0c110f);
+  --edge-line: light-dark(#c2ccc1, #2a342f);
+}
+
+/*
+ * The other schemes are the same colors in another hue. Because the lightness stays,
+ * so does the contrast. The names are in `shared/colors.ts`.
+ */
+[data-scheme]:not([data-scheme="pine"]) {
+  --hue: 168;
+  --strength: 1;
+  --mat: light-dark(oklch(from #dfe5dd l calc(c * var(--strength)) var(--hue)), oklch(from #131916 l calc(c * var(--strength)) var(--hue)));
+  --mat-hover: light-dark(oklch(from #d1d9cf l calc(c * var(--strength)) var(--hue)), oklch(from #1f2824 l calc(c * var(--strength)) var(--hue)));
+  --mat-active: light-dark(oklch(from #c4cfc3 l calc(c * var(--strength)) var(--hue)), oklch(from #2a3630 l calc(c * var(--strength)) var(--hue)));
+  --paper: light-dark(#ffffff, oklch(from #1b2320 l calc(c * var(--strength)) var(--hue)));
+  --raised: light-dark(#ffffff, oklch(from #26302c l calc(c * var(--strength)) var(--hue)));
+  --well: light-dark(oklch(from #f2f5f1 l calc(c * var(--strength)) var(--hue)), oklch(from #232c28 l calc(c * var(--strength)) var(--hue)));
+  --hover: light-dark(oklch(from #e9eee8 l calc(c * var(--strength)) var(--hue)), oklch(from #2c3732 l calc(c * var(--strength)) var(--hue)));
+  --line: light-dark(oklch(from #dde3db l calc(c * var(--strength)) var(--hue)), oklch(from #303b36 l calc(c * var(--strength)) var(--hue)));
+  --line-strong: light-dark(oklch(from #b9c4b8 l calc(c * var(--strength)) var(--hue)), oklch(from #4a5851 l calc(c * var(--strength)) var(--hue)));
+  --ink: light-dark(oklch(from #17211c l calc(c * var(--strength)) var(--hue)), oklch(from #e6ece8 l calc(c * var(--strength)) var(--hue)));
+  --ink-2: light-dark(oklch(from #4d5b53 l calc(c * var(--strength)) var(--hue)), oklch(from #a9b7af l calc(c * var(--strength)) var(--hue)));
+  --ink-3: light-dark(oklch(from #6c7a72 l calc(c * var(--strength)) var(--hue)), oklch(from #84938b l calc(c * var(--strength)) var(--hue)));
+  --accent: light-dark(oklch(from #1d5c49 l calc(c * var(--strength)) var(--hue)), oklch(from #7fc7ae l calc(c * var(--strength)) var(--hue)));
+  --accent-strong: light-dark(oklch(from #154636 l calc(c * var(--strength)) var(--hue)), oklch(from #a0dbc6 l calc(c * var(--strength)) var(--hue)));
+  --accent-wash: light-dark(oklch(from #dcebe4 l calc(c * var(--strength)) var(--hue)), oklch(from #22382f l calc(c * var(--strength)) var(--hue)));
+  --on-accent: light-dark(#ffffff, oklch(from #0f1a16 l calc(c * var(--strength)) var(--hue)));
+  --accent-ink: light-dark(oklch(from #17624b l calc(c * var(--strength)) var(--hue)), oklch(from #86d0b6 l calc(c * var(--strength)) var(--hue)));
+  --accent-switch: light-dark(oklch(from #1d5c49 l calc(c * var(--strength)) var(--hue)), oklch(from #3e8c72 l calc(c * var(--strength)) var(--hue)));
+  --selection: light-dark(oklch(from #c9e2d7 l calc(c * var(--strength)) var(--hue)), oklch(from #35594b l calc(c * var(--strength)) var(--hue)));
+  --edge: light-dark(oklch(from #f7f9f6 l calc(c * var(--strength)) var(--hue)), oklch(from #0c110f l calc(c * var(--strength)) var(--hue)));
+  --edge-line: light-dark(oklch(from #c2ccc1 l calc(c * var(--strength)) var(--hue)), oklch(from #2a342f l calc(c * var(--strength)) var(--hue)));
+}
+[data-scheme][data-scheme="lake"] { --hue: 238; --strength: 1.15; }
+[data-scheme][data-scheme="dusk"] { --hue: 282; --strength: 1.35; }
+[data-scheme][data-scheme="heather"] { --hue: 328; --strength: 1.15; }
+[data-scheme][data-scheme="walnut"] { --hue: 58; --strength: 1; }
+[data-scheme][data-scheme="graphite"] { --hue: 250; --strength: 0.08; }
+
+:root {
+  color-scheme: light dark;
+
   --ochre: light-dark(#c98a12, #e3b04b);
   --ochre-wash: light-dark(#fbeecb, #4a3a17);
   --danger: light-dark(#a83232, #ee9a8f);

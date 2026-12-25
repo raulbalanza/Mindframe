@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import type { Scheme } from "../../../shared/colors.ts";
 
 /** A small value kept in this browser and shared between components. */
 export function stored<T>(key: string, fallback: T) {
@@ -37,6 +38,13 @@ export function applyTheme(): void {
   const value = theme.get();
   if (value === "system") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = value;
+}
+
+/** The workspace decides this. It is kept here so that the page does not start in other colors. */
+const scheme = stored<Scheme>("scheme", "pine");
+export function applyScheme(value: Scheme = scheme.get()): void {
+  if (value !== scheme.get()) scheme.set(value);
+  document.documentElement.dataset.scheme = value;
 }
 
 export const sidebarOpen = stored("sidebar", true);

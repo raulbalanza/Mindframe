@@ -13,11 +13,12 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { App } from "./app.tsx";
 import { queryClient } from "./lib/api.ts";
-import { applyTheme } from "./lib/store.ts";
+import { applyScheme, applyTheme } from "./lib/store.ts";
 import { CrashScreen } from "./ui/crash.tsx";
 import { Toasts } from "./ui/toast.tsx";
 
 applyTheme();
+applyScheme();
 
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={queryClient}>

@@ -337,3 +337,60 @@ test("connect an app over MCP to some sections", async ({ page, request }) => {
   await expect(turnedOn).not.toBeChecked();
   await page.getByRole("combobox", { name: "Access to Workspace" }).selectOption({ label: "No access" });
 });
+
+test("choose a color scheme for the workspace", async ({ page, browser }) => {
+  const bob = await join(page, browser, "Farbe");
+  await bob.goto("/");
+  /** The contrast of some pairs of colors, as they come out in this browser. */
+  const contrasts = () =>
+    page.evaluate(() => {
+      const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+      const probe = document.body.appendChild(document.createElement("i"));
+      const light = (name: string) => {
+        probe.style.color = `var(--${name})`;
+        canvas.fillStyle = getComputedStyle(probe).color;
+        canvas.fillRect(0, 0, 1, 1);
+        const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((value) => (value / 255 <= 0.04045 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const pairs = [["ink", "paper"], ["ink", "mat"], ["ink-2", "mat"], ["ink-2", "paper"], ["on-accent", "accent"], ["accent", "paper"], ["accent-ink", "accent-wash"]] as const;
+      const found = pairs.map(([one, two]) => {
+        const [a, b] = [light(one), light(two)];
+        return [`${one} on ${two}`, (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)] as const;
+      });
+      probe.remove();
+      return found;
+    });
+  const mat = (who: typeof page) => who.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await page.goto("/settings/workspace");
+  const before = await mat(page);
+  try {
+    await expect(page.getByRole("radio", { name: "Pine" })).toBeChecked();
+    const seen = new Set<string>();
+    for (const name of ["Pine", "Lake", "Dusk", "Heather", "Walnut", "Graphite"]) {
+      await page.getByText(name, { exact: true }).click();
+      await expect(page.getByRole("radio", { name })).toBeChecked();
+      await expect(page.locator("html")).toHaveAttribute("data-scheme", name.toLowerCase());
+      for (const colorScheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme });
+        for (const [pair, contrast] of await contrasts()) expect(contrast, `${pair} in ${name}, ${colorScheme}`).toBeGreaterThan(4.5);
+        await page.screenshot({ path: `test-results/shots/scheme-${name.toLowerCase()}-${colorScheme}.png` });
+      }
+      await page.emulateMedia({ colorScheme: "light" });
+      seen.add(await mat(page));
+    }
+    expect(seen.size).toBe(6);
+
+    // Everybody gets it at once, and it is there before anything has loaded.
+    await page.getByText("Lake", { exact: true }).click();
+    await expect(bob.locator("html")).toHaveAttribute("data-scheme", "lake");
+    await expect.poll(() => mat(bob)).toBe(await mat(page));
+    await bob.route("**/trpc/**", () => {});
+    await bob.reload({ waitUntil: "domcontentloaded" });
+    await expect(bob.locator("html")).toHaveAttribute("data-scheme", "lake");
+  } finally {
+    await page.getByText("Pine", { exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-scheme", "pine");
+  }
+  await expect.poll(() => mat(page)).toBe(before);
+});

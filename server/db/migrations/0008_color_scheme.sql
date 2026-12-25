@@ -1,0 +1,1 @@
+ALTER TABLE "workspace" ADD COLUMN "color_scheme" text DEFAULT 'pine' NOT NULL;

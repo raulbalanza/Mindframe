@@ -11,7 +11,7 @@ import { parseDay } from "../lib/format.ts";
 export function Logo({ size = 22 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
-      <path d="M6.5 28V11.5a5 5 0 0 1 5-5H28" fill="none" stroke="var(--pine)" strokeWidth="4.5" />
+      <path d="M6.5 28V11.5a5 5 0 0 1 5-5H28" fill="none" stroke="var(--accent)" strokeWidth="4.5" />
       <circle cx="22" cy="22" r="4.5" fill="var(--ochre)" />
     </svg>
   );

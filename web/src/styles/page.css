@@ -24,7 +24,7 @@ button.big-icon:hover:not(:disabled) { background: var(--hover); }
 .backlinks { border-top: 1px solid var(--line); padding: 16px 0 60px; display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .backlinks h2 { width: 100%; font: 500 13px var(--text); color: var(--ink-2); }
 .backlinks a { display: flex; align-items: center; gap: 6px; text-decoration: none; }
-.backlinks a:hover { color: var(--pine); }
+.backlinks a:hover { color: var(--accent); }
 
 .peek { width: min(46%, 780px); border-left: 1px solid var(--line-strong); display: flex; flex-direction: column; min-width: 0; background: var(--paper); }
 .peek .page { padding: 3vh 36px 0; }

@@ -16,6 +16,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import type { AccessMode, Level, McpAccess, Role } from "../../shared/access.ts";
+import type { Scheme } from "../../shared/colors.ts";
 import type { PropertyConfig, PropertyType, PropertyValue, ViewConfig, ViewType } from "../../shared/database.ts";
 
 const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({ dataType: () => "bytea" });
@@ -41,6 +42,7 @@ export const workspace = pgTable(
     favoriteSubpages: boolean("favorite_subpages").notNull().default(true),
     /** Whether the archive lists pages below their parent pages, even when those are not archived. */
     archiveHierarchy: boolean("archive_hierarchy").notNull().default(true),
+    colorScheme: text("color_scheme").$type<Scheme>().notNull().default("pine"),
     createdAt: createdAt(),
   },
   (table) => [check("workspace_single_row", sql`${table.id} = 1`)],

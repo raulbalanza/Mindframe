@@ -13,7 +13,7 @@ A self-hosted workspace for documents, wikis and databases. One deployment is on
 - **Together:** live editing with cursors, comments on selected text, mentions, an inbox and version history.
 - **Sharing:** pages are open to the workspace, private, shared with chosen people or guests, or public through a link.
 - **AI assistants** and other apps can read and write the sections you choose, over [MCP](#connect-apps-over-mcp).
-- **Your look:** give the workspace its own name and icon, an uploaded image or an emoji, in **Workspace settings**.
+- **Your look:** give the workspace its own name, icon (an uploaded image or an emoji) and color scheme in **Workspace settings**. There are six schemes, each with a light and a dark version.
 - **Your data:** import from Notion, Outline, Markdown and CSV, export any page with everything below it as a zip.
 - **Sign-in** with accounts kept in Mindframe, with OpenID Connect (such as Keycloak), or both.
 

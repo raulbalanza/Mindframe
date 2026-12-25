@@ -98,3 +98,12 @@ describe("when it is off", () => {
     expect(await sectionOf(bob, id)).toBe("private");
   });
 });
+
+test("the color scheme is for administrators to choose, and for everybody to see", async () => {
+  const chosen = async (who: Pick<typeof ada, "api">) => (await who.api.auth.status.query()).workspace?.colorScheme;
+  expect(await chosen(bob)).toBe("pine");
+  await expect(bob.api.members.updateWorkspace.mutate({ colorScheme: "lake" })).rejects.toThrow();
+  await expect(ada.api.members.updateWorkspace.mutate({ colorScheme: "neon" as "lake" })).rejects.toThrow();
+  await ada.api.members.updateWorkspace.mutate({ colorScheme: "lake" });
+  expect(await chosen(bob)).toBe("lake");
+});

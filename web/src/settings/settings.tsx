@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { NavLink, Navigate, useParams, useSearchParams } from "react-router";
 import { ROLES, type Role } from "../../../shared/access.ts";
+import { SCHEME_LABELS, SCHEMES } from "../../../shared/colors.ts";
 import { api, errorText, queryClient, uploadFile, type Outputs } from "../lib/api.ts";
 import { timeAgo } from "../lib/format.ts";
 import { useMe, useMembers } from "../lib/session.tsx";
@@ -252,6 +253,23 @@ function Workspace({ status }: { status: Status }) {
           <div><CommitInput aria-label="Workspace name" style={{ maxWidth: 320 }} value={workspace.name} maxLength={100} onCommit={(name) => name.trim() && update.mutate({ name })} /></div>
         </div>
         <p className="hint" role="status">{upload.isPending ? "Uploading the image…" : "Select the icon to upload an image or choose an emoji. Square images fit best."}</p>
+      </section>
+      <section>
+        <h2>Color scheme</h2>
+        <p className="hint">For everybody in this workspace, and on public pages. Each has a light and a dark version, which people choose for themselves.</p>
+        <fieldset className="schemes" aria-label="Color scheme">
+          {SCHEMES.map((scheme) => (
+            <label key={scheme}>
+              <input type="radio" name="scheme" value={scheme} checked={workspace.colorScheme === scheme} onChange={() => {
+                // Shown at once, not only when the server has answered.
+                queryClient.setQueryData(api.auth.status.queryKey(), (current) => current?.workspace ? { ...current, workspace: { ...current.workspace, colorScheme: scheme } } : current);
+                update.mutate({ colorScheme: scheme }, { onError: () => void refreshStatus() });
+              }} />
+              <span className="scheme" data-scheme={scheme} aria-hidden><span /></span>
+              <span className="name">{SCHEME_LABELS[scheme]}</span>
+            </label>
+          ))}
+        </fieldset>
       </section>
       <Sections privateSpace={workspace.privateSpace} onPrivateSpace={(privateSpace) => update.mutate({ privateSpace })} />
       <section>

@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useLayoutEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router";
 import { Forgot, Invitation, Login, Reset, Setup, Signup } from "./auth/gate.tsx";
 import { api, errorText } from "./lib/api.ts";
 import { SessionProvider } from "./lib/session.tsx";
+import { applyScheme } from "./lib/store.ts";
 import { Shell } from "./shell/shell.tsx";
 
 const PublicPage = lazy(() => import("./page/public.tsx"));
@@ -19,6 +20,10 @@ export function Loading() {
 export function App() {
   const location = useLocation();
   const { data: status, error, refetch } = useQuery(api.auth.status.queryOptions());
+  const scheme = status?.workspace?.colorScheme;
+  useLayoutEffect(() => {
+    if (scheme) applyScheme(scheme);
+  }, [scheme]);
   if (error && !status) {
     return (
       <div className="gate">

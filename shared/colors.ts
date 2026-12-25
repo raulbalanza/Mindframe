@@ -14,6 +14,19 @@ export const COLOR_LABELS: Record<Color, string> = {
   rose: "Rose",
 };
 
+/** Color schemes a workspace can have. `tokens.css` has the values. */
+export const SCHEMES = ["pine", "lake", "dusk", "heather", "walnut", "graphite"] as const;
+export type Scheme = (typeof SCHEMES)[number];
+
+export const SCHEME_LABELS: Record<Scheme, string> = {
+  pine: "Pine",
+  lake: "Lake",
+  dusk: "Dusk",
+  heather: "Heather",
+  walnut: "Walnut",
+  graphite: "Graphite",
+};
+
 export function isColor(value: unknown): value is Color {
   return typeof value === "string" && (COLORS as readonly string[]).includes(value);
 }

@@ -27,7 +27,7 @@ import { MentionMenu, SlashMenu } from "./menus.tsx";
 import { BlockHandle, TableTools, Toolbar } from "./toolbar.tsx";
 
 const baseExtensions: Extensions = [
-  StarterKit.configure({ ...schema.starterOptions, codeBlock: false, trailingNode: { notAfter: ["paragraph"] }, dropcursor: { color: "var(--pine)", width: 2 } }),
+  StarterKit.configure({ ...schema.starterOptions, codeBlock: false, trailingNode: { notAfter: ["paragraph"] }, dropcursor: { color: "var(--accent)", width: 2 } }),
   ...schema.taskExtensions,
   ...schema.tableExtensions,
   Details.configure({ persist: false }),
