@@ -96,12 +96,12 @@ button.twist:hover { background: var(--mat-active); }
 .rows .main { flex: 1; min-width: 0; display: grid; }
 .rows .main > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rows .main small { color: var(--ink-2); font-size: 13px; }
-.archive { list-style: none; padding: 0; width: 100%; }
-.archive .archive { padding-left: 24px; }
-.archive-row { display: flex; align-items: center; gap: 4px; min-height: 40px; border-bottom: 1px solid var(--line); }
-.archive-row > a { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 0; text-decoration: none; }
-.archive-row > a > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.archive-row > a:hover > span:last-child { text-decoration: underline; }
+.archive, .index-tree { list-style: none; padding: 0; width: 100%; }
+.archive .archive, .index-tree .index-tree { padding-left: 24px; }
+.archive-row, .index-row { display: flex; align-items: center; gap: 4px; min-height: 40px; border-bottom: 1px solid var(--line); }
+.archive-row > a, .index-row > a { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 0; text-decoration: none; }
+.archive-row > a > span:last-child, .index-row > a > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.archive-row > a:hover > span:last-child, .index-row > a:hover > span:last-child { text-decoration: underline; }
 .archive-row > small { margin-right: 6px; color: var(--ink-2); font-size: 13px; white-space: nowrap; }
 .archive-row.copy > a { color: var(--ink-3); }
 .archive-row.copy .page-icon { opacity: 0.55; }

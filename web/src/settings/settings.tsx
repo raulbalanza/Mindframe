@@ -35,7 +35,6 @@ export function SettingsScreen({ status }: { status: Status }) {
         <div className="plain">
           <h1>Your account</h1>
           <Account status={status} />
-          <Version />
         </div>
       </Screen>
     );
@@ -52,12 +51,11 @@ export function SettingsScreen({ status }: { status: Status }) {
           <NavLink to="/settings/export">Export</NavLink>
           <NavLink to="/settings/mcp">MCP</NavLink>
         </nav>
-        {tab === "workspace" && <Workspace status={status} />}
+        {tab === "workspace" && <><Workspace status={status} /><Version /></>}
         {tab === "members" && <Members status={status} />}
         {tab === "mcp" && <Mcp />}
         {tab === "import" && <Import />}
         {tab === "export" && <Export />}
-        <Version />
       </div>
     </Screen>
   );

@@ -8,7 +8,7 @@ import { getWorkspace } from "../auth/accounts.ts";
 import { pageGrants, pages, shares, users } from "../db/index.ts";
 import { badRequest, notFound } from "../lib/errors.ts";
 import { notify } from "../notify.ts";
-import { claim, loadDatabase } from "../pages.ts";
+import { claim, loadDatabase, pagesBelow } from "../pages.ts";
 import { findSection, requirePrivateSpace } from "../sections.ts";
 import { authed, publicProcedure, router, type Context } from "../trpc.ts";
 import { loadRows } from "./databases.ts";
@@ -170,6 +170,8 @@ export const publicRouter = router({
       smallText: page.smallText,
       updatedAt: page.updatedAt,
       body,
+      /** Set for index pages: the pages inside it that the link opens too. */
+      index: page.isIndex ? await pagesBelow(ctx.db, page, async (found) => new Set(includeSubpages ? found.filter((entry) => entry.access !== "private").map((entry) => entry.id) : [])) : null,
       breadcrumb,
       links,
       databases,

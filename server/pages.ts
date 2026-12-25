@@ -4,7 +4,7 @@ import { atLeast, type AccessMode } from "../shared/access.ts";
 import { DEFAULT_STATUS_OPTIONS, type PropertyConfig, type PropertyType, type PropertyValue, type ViewConfig, type ViewType } from "../shared/database.ts";
 import type { JsonNode } from "../shared/editor/json.ts";
 import { byPosition, keyBetween } from "../shared/order.ts";
-import { descendantIds, levelsFor, loadAncestry, requirePage, type Actor, type PageRow } from "./access.ts";
+import { descendantIds, levelsFor, loadAncestry, requirePage, rows, type Actor, type PageRow } from "./access.ts";
 import { databaseProperties, databaseViews, files, pageContent, pageGrants, pages, type Db } from "./db/index.ts";
 import { decodeDoc, writeInitial } from "./docs.ts";
 import { badRequest } from "./lib/errors.ts";
@@ -163,6 +163,7 @@ export async function duplicatePage(
           cover: page.cover && remap(page.cover),
           fullWidth: page.fullWidth,
           smallText: page.smallText,
+          isIndex: page.isIndex,
           properties: remap(page.properties),
           isTemplate: isRoot ? (target.isTemplate ?? false) : false,
           access: isRoot ? (target.parentId ? "inherit" : (target.access ?? "private")) : page.access === "private" ? "private" : "inherit",
@@ -400,4 +401,50 @@ export async function destroyPages(db: Db, roots: string[]): Promise<string[]> {
     const kept = new Set(used.map((entry) => entry.key));
     return wanted.filter((key) => !kept.has(key));
   });
+}
+
+export interface PageBelow {
+  id: string;
+  parentId: string;
+  kind: "page" | "database";
+  title: string;
+  icon: string | null;
+}
+
+/** What an index page shows: everything inside it, parents first and siblings in order. The rows of databases are left out, and so is what is inside a page that is not shown. */
+export async function pagesBelow(db: Db, root: PageRow, shown: (found: { id: string; access: AccessMode }[]) => Promise<{ has(id: string): boolean }>): Promise<PageBelow[]> {
+  const found = await rows<PageBelow & { position: string; access: AccessMode }>(
+    db,
+    sql`with recursive down as (
+      select id, parent_id, kind, title, icon, position, access from pages
+      where parent_id = ${root.id} and trashed_at is null and (${Boolean(root.archivedAt)} or archived_at is null)
+      union all
+      select p.id, p.parent_id, p.kind, p.title, p.icon, p.position, p.access from pages p join down on p.parent_id = down.id
+      where down.kind <> 'database' and p.trashed_at is null and (${Boolean(root.archivedAt)} or p.archived_at is null)
+    ) select id, parent_id as "parentId", kind, title, icon, position, access from down`,
+  );
+  const allowed = await shown(found);
+  const byParent = Map.groupBy(found.filter((page) => allowed.has(page.id)).sort(byPosition), (page) => page.parentId);
+  const ordered: PageBelow[] = [];
+  const place = (id: string) => {
+    for (const { position, access, ...page } of byParent.get(id) ?? []) {
+      ordered.push(page);
+      place(page.id);
+    }
+  };
+  place(root.id);
+  return ordered;
+}
+
+/** The tree of an index page as a text, for exports. */
+export function indexBody(id: string, inside: (id: string) => { id: string; title: string }[]): JsonNode {
+  const list = (pageId: string): JsonNode[] => {
+    const found = inside(pageId);
+    const item = (page: { id: string; title: string }): JsonNode => ({
+      type: "listItem",
+      content: [{ type: "paragraph", content: [{ type: "mention", attrs: { kind: "page", target: page.id, label: page.title || "Untitled" } }] }, ...list(page.id)],
+    });
+    return found.length ? [{ type: "bulletList", content: found.map(item) }] : [];
+  };
+  return { type: "doc", content: list(id) };
 }

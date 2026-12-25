@@ -64,6 +64,7 @@ All text is UTF-8. Large exports use ZIP64.
 | `icon` | An emoji |
 | `cover` | `wash:<color>` or `file:<file id>` |
 | `template` | Whether it is a template. This counts for the pages inside it too |
+| `index` | Whether the page shows the tree of the pages inside it instead of a text. Its `body` is empty then, and its Markdown file lists the pages |
 | `locked` | Protected from accidental changes |
 | `fullWidth`, `smallText` | How the page is shown |
 | `createdAt`, `createdBy`, `updatedAt`, `updatedBy` | Times and ids of people |

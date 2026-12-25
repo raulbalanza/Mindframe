@@ -101,6 +101,9 @@ test("a workspace comes out of the second one as it went into the first", async 
   await api.comments.create.mutate({ pageId: guide, threadId: thread, body: "Done" });
   await api.comments.resolve.mutate({ id: thread, resolved: true });
   await api.pages.saveAsTemplate.mutate({ id: guide });
+  const index = await page("Everything");
+  await page("Inside the index", { parentId: index });
+  await api.pages.setIndex.mutate({ id: index, isIndex: true });
   const above = await page("Old things");
   const below = await page("Older things", { parentId: above });
   await api.pages.archive.mutate({ id: below });

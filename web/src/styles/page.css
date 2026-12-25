@@ -21,6 +21,7 @@ button.big-icon:hover:not(:disabled) { background: var(--hover); }
 .document-loading { display: grid; gap: 14px; padding-top: 8px; }
 .document-loading i { height: 13px; border-radius: 3px; background: var(--well); }
 .document-loading i:nth-child(2) { width: 88%; } .document-loading i:nth-child(3) { width: 46%; }
+.index-add { margin: 8px 0 40px; }
 .backlinks { border-top: 1px solid var(--line); padding: 16px 0 60px; display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .backlinks h2 { width: 100%; font: 500 13px var(--text); color: var(--ink-2); }
 .backlinks a { display: flex; align-items: center; gap: 6px; text-decoration: none; }

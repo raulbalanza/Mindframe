@@ -34,4 +34,4 @@ Run one instance of the app. Live editing keeps open documents in memory, so two
 
 ## Version
 
-The bottom of every settings page shows the commit that Mindframe was built from, such as *version 55b02d3*. Build from a git checkout, or it says *unknown version*.
+The bottom of **Workspace settings, General** shows the commit that Mindframe was built from, such as *version 55b02d3*. Build from a git checkout, or it says *unknown version*.

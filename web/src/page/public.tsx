@@ -8,6 +8,7 @@ import { StaticDocument } from "../editor/editor.tsx";
 import { api } from "../lib/api.ts";
 import { modifier, titleOf } from "../lib/format.ts";
 import { IconButton, Logo, PageIcon } from "../ui/kit.tsx";
+import { IndexTree } from "./index-tree.tsx";
 import { FindInPage } from "./find.tsx";
 import { coverStyle } from "./page.tsx";
 
@@ -74,6 +75,8 @@ export default function PublicPage() {
             </header>
             {page.kind === "database" ? (
               <Suspense><InlineDatabase id={page.id} bare /></Suspense>
+            ) : page.index ? (
+              <IndexTree id={page.id} pages={page.index} />
             ) : (
               <StaticDocument key={page.id} body={page.body as JsonNode} />
             )}

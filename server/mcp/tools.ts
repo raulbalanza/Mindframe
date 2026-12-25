@@ -139,6 +139,7 @@ export async function createTools(app: App, owner: KeyOwner, log: (error: unknow
   async function requireText(pageId: string): Promise<Reached> {
     const page = await requireReach(db, owner, pageId, "write");
     if (page.kind === "database") throw badRequest("This is a database, which has rows instead of text. Use create_page to add a row.");
+    if (page.isIndex) throw badRequest("This is an index page, which shows the tree of the pages inside it instead of a text. Use create_page to add a page to it.");
     return page;
   }
 
@@ -176,7 +177,7 @@ export async function createTools(app: App, owner: KeyOwner, log: (error: unknow
   read(
     "read_page",
     "Read a page",
-    "A page: where it is, its properties if it is a row of a database, the pages inside it, and its text as Markdown.",
+    "A page: where it is, its properties if it is a row of a database, the pages inside it, and its text as Markdown. Pages marked as index have no text, only pages inside them.",
     z.object({ id }),
     async (input) => {
       const page = await requireReach(db, owner, input.id, "read");
@@ -184,7 +185,7 @@ export async function createTools(app: App, owner: KeyOwner, log: (error: unknow
       const [[stored], path, inside, row, body] = await Promise.all([db.select().from(pages).where(eq(pages.id, page.id)), pathOf(page), childrenOf(page.id), rowOf(page), docs.read(page.id)]);
       const values = row && (await describeRows(db, reach, row.properties, [{ ...stored!, createdAt: stored!.createdAt.toISOString(), updatedAt: stored!.updatedAt.toISOString() }]))[0];
       return [
-        { ...describe(page), url: urlOf(page.id), path, updated: stored!.updatedAt.toISOString(), ...(values ? { database: row!.databaseId, properties: values } : {}), inside: listed(inside).pages },
+        { ...describe(page), url: urlOf(page.id), path, ...(page.isIndex ? { index: true } : {}), updated: stored!.updatedAt.toISOString(), ...(values ? { database: row!.databaseId, properties: values } : {}), inside: listed(inside).pages },
         toMarkdown(body, await context(page.id, body)),
       ];
     },

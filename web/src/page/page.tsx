@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
 import {
-  Archive, Copy, Download, FileStack, FolderInput, History, ImageIcon, Link2, Lock, LockOpen, MessageSquare, MoreHorizontal, PanelLeft, SmilePlus, TextSearch, Star, Trash2, X, Maximize2,
+  Archive, Copy, Download, FileStack, FolderInput, History, ImageIcon, Link2, ListTree, Lock, LockOpen, MessageSquare, MoreHorizontal, PanelLeft, SmilePlus, TextSearch, Star, Trash2, X, Maximize2,
 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -13,16 +13,17 @@ import type { Anchor } from "../editor/comments.ts";
 import { addFiles, pastedFiles } from "../editor/files.ts";
 import { RowProperties } from "../database/properties.tsx";
 import { useArchivePage, useDuplicatePage, useSetFavorite, useTrashPage, useUnarchivePage, useUpdatePage } from "../lib/actions.ts";
-import { api, errorCode, errorText, uploadFile, type PageData } from "../lib/api.ts";
+import { api, errorCode, errorText, queryClient, uploadFile, type PageData } from "../lib/api.ts";
 import { modifier, timeAgo, titleOf } from "../lib/format.ts";
 import { useMe, useMembers } from "../lib/session.tsx";
 import { sidebarOpen } from "../lib/store.ts";
 import { MovePage } from "../shell/search.tsx";
-import { Avatar, copyText, EmojiPicker, Hint, IconButton, Menu, MenuItem, MenuLine, PageIcon, Popover, Switch } from "../ui/kit.tsx";
+import { Avatar, Confirm, copyText, EmojiPicker, Hint, IconButton, Menu, MenuItem, MenuLine, PageIcon, Popover, Switch } from "../ui/kit.tsx";
 import { toast } from "../ui/toast.tsx";
 import { CommentPanel, type CommentDraft } from "./comments.tsx";
 import { FindInPage } from "./find.tsx";
 import { HistoryDialog } from "./history.tsx";
+import { LiveIndex } from "./index-tree.tsx";
 import { ShareButton } from "./share.tsx";
 
 const FullDatabase = lazy(() => import("../database/full.tsx"));
@@ -124,6 +125,8 @@ function LoadedPage({ page, onClose }: { page: PageData; onClose?: () => void })
     [threads, draft],
   );
   const openThreads = threads?.filter((thread) => !thread.resolvedAt).length ?? 0;
+  // Only a text can have changes that are not saved yet.
+  const offline = connection === "offline" && !page.isIndex;
   const others = people.filter((person) => person.id !== me.id);
   const scope = useMemo(() => ({ pageId: page.id, editable }), [page.id, editable]);
   const cover = coverStyle(page.cover);
@@ -147,8 +150,8 @@ function LoadedPage({ page, onClose }: { page: PageData; onClose?: () => void })
           <SidebarToggle />
         )}
         <Breadcrumb page={page} />
-        {connection === "offline" && <span className="saved">Offline. Keep this tab open to save your changes.</span>}
-        {connection !== "offline" && <span className="saved" title={byId.get(page.updatedBy ?? "")?.name}>Edited {timeAgo(page.updatedAt)}</span>}
+        {offline && <span className="saved">Offline. Keep this tab open to save your changes.</span>}
+        {!offline && <span className="saved" title={byId.get(page.updatedBy ?? "")?.name}>Edited {timeAgo(page.updatedAt)}</span>}
         {others.length > 0 && (
           <span className="avatars">
             {others.slice(0, 4).map((person) => (
@@ -182,6 +185,8 @@ function LoadedPage({ page, onClose }: { page: PageData; onClose?: () => void })
               </Suspense>
             ) : page.trashed ? (
               <p className="hint">Restore this page to read it.</p>
+            ) : page.isIndex ? (
+              <LiveIndex id={page.id} editable={editable} />
             ) : (
               <LiveDocument
                 pageId={page.id}
@@ -291,6 +296,15 @@ function PageMenu({ page, canEdit, update, onFind, onHistory, onClose }: { page:
   const archive = useArchivePage();
   const duplicate = useDuplicatePage();
   const [moving, setMoving] = useState(false);
+  const [indexing, setIndexing] = useState(false);
+  const setIndex = useMutation(
+    api.pages.setIndex.mutationOptions({
+      onSuccess: async (_done, { isIndex }) => {
+        await queryClient.invalidateQueries({ queryKey: api.pages.get.queryKey({ id: page.id }) });
+        if (!isIndex) toast("This is a normal page again. The text from before is in the version history.");
+      },
+    }),
+  );
   const finding = useRef(false);
   const saveTemplate = useMutation(api.pages.saveAsTemplate.mutationOptions({ onSuccess: () => toast("Saved to the workspace templates") }));
   if (page.trashed) return null;
@@ -320,6 +334,7 @@ function PageMenu({ page, canEdit, update, onFind, onHistory, onClose }: { page:
         <MenuItem icon={<Download size={16} />} onSelect={() => (location.href = `/export/${page.id}`)}>Export</MenuItem>
         <MenuLine />
         {page.kind === "page" && <MenuItem icon={<History size={16} />} onSelect={onHistory}>Version history</MenuItem>}
+        {canEdit && !page.locked && page.kind === "page" && <MenuItem icon={<ListTree size={16} />} onSelect={() => (page.isIndex ? setIndex.mutate({ id: page.id, isIndex: false }) : setIndexing(true))}>{page.isIndex ? "Turn into normal page" : "Turn into index page"}</MenuItem>}
         {canEdit && <MenuItem icon={page.locked ? <LockOpen size={16} /> : <Lock size={16} />} onSelect={() => update({ locked: !page.locked })}>{page.locked ? "Unlock page" : "Lock page"}</MenuItem>}
         {canEdit && (
           <>
@@ -330,6 +345,14 @@ function PageMenu({ page, canEdit, update, onFind, onHistory, onClose }: { page:
         )}
       </Menu>
       {moving && <MovePage page={page} onClose={() => setMoving(false)} />}
+      <Confirm
+        open={indexing}
+        title={`Turn “${titleOf(page)}” into an index page?`}
+        text="Its text is removed, and the page shows a tree of the pages inside it instead. You can get the text back from the version history."
+        action="Turn into index page"
+        onConfirm={() => setIndex.mutate({ id: page.id, isIndex: true })}
+        onClose={() => setIndexing(false)}
+      />
     </>
   );
 }

@@ -12,7 +12,7 @@ import { getWorkspace } from "../auth/accounts.ts";
 import { badRequest, notFound } from "../lib/errors.ts";
 import { removeFiles } from "../lib/storage.ts";
 import { csvToDatabase } from "../import.ts";
-import { archivedAbove, archivePage, createPage, DEFAULT_DATABASE, defineDatabase, destroyPages, duplicatePage, loadArchive, loadDatabase, movePage, newRowValues, restorePage, trashPage, unarchivePage } from "../pages.ts";
+import { archivedAbove, archivePage, createPage, DEFAULT_DATABASE, defineDatabase, destroyPages, duplicatePage, loadArchive, loadDatabase, movePage, newRowValues, pagesBelow, restorePage, trashPage, unarchivePage } from "../pages.ts";
 import { searchPages } from "../search.ts";
 import { hasPrivateSpace, loadSections, placeFor } from "../sections.ts";
 import { decodeDoc } from "../docs.ts";
@@ -36,6 +36,7 @@ interface TreeRow extends AccessNode {
   position: string;
 }
 
+const LOCKED = "This page is locked. Unlock it from the page menu to make changes.";
 const ARCHIVED_COPY = "This page is archived. Restore it to copy it.";
 
 export const pagesRouter = router({
@@ -135,6 +136,7 @@ export const pagesRouter = router({
       fullWidth: page.fullWidth,
       smallText: page.smallText,
       locked: page.locked,
+      isIndex: page.isIndex,
       isTemplate: page.isTemplate,
       access: page.access,
       properties: page.properties,
@@ -153,6 +155,12 @@ export const pagesRouter = router({
       /** Set when the page is a row, so its values can be shown and edited. */
       row: parent?.kind === "database" ? { databaseId: parent.id, properties } : null,
     };
+  }),
+
+  /** The tree that an index page shows. */
+  below: authed.input(id).query(async ({ ctx, input }) => {
+    const page = await requirePage(ctx.db, ctx.user, input.id, "view");
+    return pagesBelow(ctx.db, page, (found) => levelsFor(ctx.db, ctx.user, found.map((entry) => entry.id)));
   }),
 
   /** Titles and icons for links in a text. Pages out of reach are simply missing. */
@@ -229,7 +237,7 @@ export const pagesRouter = router({
           return created;
         });
       }
-      if (parent?.kind === "page" && input.addToParent) {
+      if (parent?.kind === "page" && !parent.isIndex && input.addToParent) {
         await ctx.docs.append(parent.id, ctx.user, page.kind === "database" ? "databaseBlock" : "subpage", { pageid: page.id });
       }
       ctx.events.broadcast(parent?.kind === "database" ? { type: "database", id: parent.id } : { type: "tree" });
@@ -250,7 +258,7 @@ export const pagesRouter = router({
     )
     .mutation(async ({ ctx, input: { id: pageId, ...change } }) => {
       const page = await requirePage(ctx.db, ctx.user, pageId, "edit");
-      if (page.locked && change.locked === undefined) throw badRequest("This page is locked. Unlock it from the page menu to make changes.");
+      if (page.locked && change.locked === undefined) throw badRequest(LOCKED);
       if (change.cover?.startsWith("file:")) {
         const [file] = await ctx.db.select().from(files).where(eq(files.id, change.cover.slice(5)));
         if (file?.pageId !== pageId) throw badRequest("Upload the cover to this page first.");
@@ -261,6 +269,22 @@ export const pagesRouter = router({
       ctx.events.broadcast({ type: "page", id: pageId }, { type: "tree" });
       if (page.parentId) ctx.events.broadcast({ type: "database", id: page.parentId });
     }),
+
+  /** An index page has no text. The one it had before stays in the version history. */
+  setIndex: authed.input(z.object({ id: z.uuid(), isIndex: z.boolean() })).mutation(async ({ ctx, input }) => {
+    const page = await requirePage(ctx.db, ctx.user, input.id, "edit");
+    if (page.kind === "database") throw badRequest("A database cannot be an index page.");
+    if (page.locked) throw badRequest(LOCKED);
+    if (page.isIndex === input.isIndex) return;
+    await ctx.db.update(pages).set({ isIndex: input.isIndex, updatedAt: new Date(), updatedBy: ctx.user.id }).where(eq(pages.id, page.id));
+    if (input.isIndex) {
+      // Nobody can open the text any more, so what is saved now is the last of it.
+      ctx.docs.recheck([page.id]);
+      await ctx.docs.snapshot(page.id, ctx.user);
+      await ctx.docs.replace(page.id, ctx.user, EMPTY_DOC);
+    }
+    ctx.events.broadcast({ type: "page", id: page.id }, { type: "tree" });
+  }),
 
   move: authed
     .input(z.object({ id: z.uuid(), parentId: z.uuid().nullable(), section: sectionInput, afterId: z.uuid().nullable().optional() }))
@@ -414,11 +438,14 @@ export const pagesRouter = router({
 
   restoreRevision: authed.input(z.object({ id: z.uuid(), revisionId: z.uuid() })).mutation(async ({ ctx, input }) => {
     const page = await requirePage(ctx.db, ctx.user, input.id, "edit");
-    if (page.locked) throw badRequest("This page is locked. Unlock it from the page menu to make changes.");
+    if (page.locked) throw badRequest(LOCKED);
     const [revision] = await ctx.db.select().from(revisions).where(and(eq(revisions.id, input.revisionId), eq(revisions.pageId, input.id)));
     if (!revision) throw notFound("version");
-    await ctx.docs.snapshot(page.id, ctx.user);
+    // An index page has no text to keep, and gets one again.
+    if (page.isIndex) await ctx.db.update(pages).set({ isIndex: false }).where(eq(pages.id, page.id));
+    else await ctx.docs.snapshot(page.id, ctx.user);
     await ctx.docs.replace(page.id, ctx.user, decodeDoc(revision.state));
+    if (page.isIndex) ctx.events.broadcast({ type: "page", id: page.id });
   }),
 
   import: authed

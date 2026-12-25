@@ -20,6 +20,7 @@ interface Node extends AccessNode {
   title: string;
   icon: string | null;
   locked: boolean;
+  isIndex: boolean;
   /** In the trash, in the archive or a template. */
   away: boolean;
 }
@@ -31,6 +32,7 @@ export interface Reached {
   title: string;
   icon: string | null;
   locked: boolean;
+  isIndex: boolean;
   place: Place;
   /** What limits who can see it: the page that is restricted, or the person whose private pages it is in. */
   audience: string | null;
@@ -56,7 +58,7 @@ export async function reachOf(db: Db, owner: KeyOwner, ids: string[]): Promise<M
         union
         select p.id, p.parent_id from pages p join up on p.id = up.parent_id
       ) select p.id, p.parent_id as "parentId", p.access, p.workspace_level as "workspaceLevel", p.owner_id as "ownerId", p.section_id as "sectionId",
-               p.kind, p.title, p.icon, p.locked, (p.trashed_at is not null or p.archived_at is not null or p.is_template) as away
+               p.kind, p.title, p.icon, p.locked, p.is_index as "isIndex", (p.trashed_at is not null or p.archived_at is not null or p.is_template) as away
         from up join pages p on p.id = up.id`,
     ),
   ]);
@@ -80,8 +82,8 @@ export async function reachOf(db: Db, owner: KeyOwner, ids: string[]): Promise<M
     // Guests do not know about sections.
     const place = isPrivate ? (root.ownerId === owner.id ? "private" : "shared") : owner.role === "guest" ? "shared" : section!.id;
     const audience = !restricted ? null : restricted === root ? privateAudience(root.ownerId) : restricted.id;
-    const { parentId, kind, title, icon, locked } = page;
-    reached.set(id, { id, parentId, kind, title, icon, locked, place, audience, canWrite: access === "write" && atLeast(level, "edit") });
+    const { parentId, kind, title, icon, locked, isIndex } = page;
+    reached.set(id, { id, parentId, kind, title, icon, locked, isIndex, place, audience, canWrite: access === "write" && atLeast(level, "edit") });
   }
   return reached;
 }

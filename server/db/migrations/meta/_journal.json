@@ -64,6 +64,13 @@
       "when": 1798224331133,
       "tag": "0008_color_scheme",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798236136370,
+      "tag": "0009_index_page",
+      "breakpoints": true
     }
   ]
 }

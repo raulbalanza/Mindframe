@@ -443,3 +443,19 @@ test("databases: read, filter, add and change rows by the names of things", asyn
   expect(await refused("append_text", { id: database, content: "x" })).toContain("database");
   expect(await refused("read_page", { id: database })).toContain("read_database");
 });
+
+test("an index page has no text for apps to read or change", async () => {
+  const id = await make("Contents", { section: open });
+  await make("Chapter", { parentId: id });
+  await s.app.docs.replace(id, await actor(), { type: "doc", content: [{ type: "paragraph", content: [text("Old words")] }] });
+  await ada.api.pages.setIndex.mutate({ id, isIndex: true });
+  const found = await call("read_page", { id });
+  expect(found).toMatchObject({ index: true, inside: [{ title: "Chapter" }] });
+  expect(found.text.trim()).toBe("");
+  expect(await refused("append_text", { id, content: "New words" })).toContain("index page");
+  expect(await refused("update_page", { id, content: "New words" })).toContain("index page");
+  expect(await refused("edit_text", { id, edits: [{ old_text: "Old", new_text: "New" }] })).toContain("index page");
+  await call("update_page", { id, title: "Table of contents" });
+  await call("create_page", { parent: id, title: "Next chapter" });
+  expect((await call("read_page", { id })).inside).toHaveLength(2);
+});

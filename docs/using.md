@@ -28,6 +28,12 @@ When only a page inside another one is archived, the archive shows the pages abo
 
 Unlike the trash, the archive is never emptied by itself. Moving a page to the trash takes the archived pages inside it along.
 
+## Index pages
+
+An index page shows the tree of the pages inside it instead of a text, and keeps it up to date. Choose **Turn into index page** in the menu of a page. Everybody sees only the pages they can open, also on a public link.
+
+The text of the page is removed. It stays in the version history: **Restore this version** there brings it back and makes the page a normal one again. **Turn into normal page** in the menu gives you an empty page instead. The pages inside are never touched.
+
 ## Links
 
 Click a link in a page to open it. Other pages of the workspace open in the same tab, everything else in a new one. Hold Ctrl (⌘ on a Mac) to open a page in a new tab too. To change or remove a link, select its text and choose **Link** in the toolbar.

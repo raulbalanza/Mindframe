@@ -10,7 +10,7 @@ import { readSession, SESSION_COOKIE } from "./auth/sessions.ts";
 import { files, pages, users } from "./db/index.ts";
 import { toCsv } from "./import.ts";
 import { cleanName, zipStream, type ZipEntry } from "./lib/zip.ts";
-import { loadDatabase } from "./pages.ts";
+import { indexBody, loadDatabase } from "./pages.ts";
 import { loadRows } from "./routers/databases.ts";
 import { workspaceEntries } from "./workspace-export.ts";
 
@@ -49,6 +49,7 @@ async function* pageEntries(app: App, actor: Actor, root: PageRow): AsyncGenerat
   const paths = layout(root, all);
   const included = all.filter((page) => paths.has(page.id));
   const byId = new Map(included.map((page) => [page.id, page]));
+  const inside = (id: string) => (byId.get(id)?.kind === "database" ? [] : included.filter((page) => page.parentId === id && page.id !== root.id).sort(byPosition));
   const extension = (page: PageRow) => (page.kind === "database" ? ".csv" : ".md");
   const attachments = await db.select().from(files).where(inArray(files.pageId, [...byId.keys()]));
   const filePaths = new Map(attachments.map((file) => [file.id, `files/${file.id.slice(0, 8)}-${cleanName(file.name)}`]));
@@ -67,7 +68,7 @@ async function* pageEntries(app: App, actor: Actor, root: PageRow): AsyncGenerat
       yield { path: here, content: toCsv([["Name", ...properties.map((p) => p.name)], ...rows.map((row) => [row.title, ...properties.map((p) => plain(p, row))])]) };
       continue;
     }
-    const markdown = toMarkdown(await docs.read(page.id), {
+    const markdown = toMarkdown(page.isIndex ? indexBody(page.id, inside) : await docs.read(page.id), {
       pageLink: (id) => {
         const target = byId.get(id);
         if (!target) return null;

@@ -85,6 +85,7 @@ Apps that can only sign in with OAuth, and cannot send a header, do not work wit
 - **Keys stop working** when you delete them, when your account is deactivated, or while the MCP server is off. A new password does not change them, so delete a key that somebody else may have.
 - **Changes can be undone.** Before an app changes a text, the version from before is saved in the version history, where changes by apps are marked with “over MCP”. Deleted pages stay in the trash for 30 days.
 - **Texts are Markdown.** Blocks an app does not touch keep everything, such as comments, colors and drawings. A block it does change can lose what Markdown cannot say: comments and colors on single words, mentions of people, or the columns around it.
+- **Index pages** have no text to read or change. Apps see the pages inside them, and can add more.
 - **Files** show up as links that only signed-in people can open. Apps cannot upload any, nor create databases or change their properties.
 - **If a section is deleted,** its pages follow the access of the section they move to.
 

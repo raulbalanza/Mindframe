@@ -168,6 +168,8 @@ export const pages = pgTable(
     fullWidth: boolean("full_width").notNull().default(false),
     smallText: boolean("small_text").notNull().default(false),
     locked: boolean("locked").notNull().default(false),
+    /** Shows the tree of the pages inside it instead of a text. */
+    isIndex: boolean("is_index").notNull().default(false),
     isTemplate: boolean("is_template").notNull().default(false),
     /** Property values, when the parent is a database. */
     properties: jsonb("properties").$type<Record<string, PropertyValue>>().notNull().default({}),

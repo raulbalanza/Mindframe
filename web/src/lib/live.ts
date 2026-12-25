@@ -11,6 +11,7 @@ function apply(event: LiveEvent): void {
       refresh(api.pages.trashed.queryKey());
       refresh(api.pages.archived.queryKey());
       refresh(api.pages.titles.queryKey());
+      refresh(api.pages.below.queryKey());
       break;
     case "page":
       refresh(api.pages.get.queryKey({ id: event.id }));

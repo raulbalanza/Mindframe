@@ -49,7 +49,7 @@ A single ESM TypeScript package on Node 22. Fastify, tRPC, Drizzle on Postgres, 
 
 **web/src/**
 - `app.tsx` (sign-in and public routes), `shell/shell.tsx` (all other routes), `shell/` (sidebar, home, search, inbox, archive, trash)
-- `page/` (page screen, comments, history, sharing, `find.tsx` for the search inside a page, `public.tsx`), `database/` (views, cells), `settings/`
+- `page/` (page screen, comments, history, sharing, `find.tsx` for the search inside a page, `index-tree.tsx` for index pages, `public.tsx`), `database/` (views, cells), `settings/`
 - `editor/`: `editor.tsx` (live and static documents), `blocks.tsx` (node views), `commands.ts` (slash menu), `files.ts` (paste, drop, uploads), `links.ts` (clicks on links), `toolbar.tsx`, `menus.tsx`, `drawing.tsx` and `canvas.tsx` (Excalidraw)
 - `lib/`: `api.ts` (tRPC client, uploads, errors), `actions.ts` (shared mutations), `live.ts` (applies events), `store.ts` (`stored()`, values in localStorage), `session.tsx`
 - `ui/kit.tsx`: use its `Menu`, `Popover`, `Dialog`, `Confirm`, `IconButton`, `Switch` and so on before writing new ones. `ui/toast.tsx`
@@ -75,6 +75,7 @@ A single ESM TypeScript package on Node 22. Fastify, tRPC, Drizzle on Postgres, 
 
 **Page bodies**
 - The Yjs state in `page_content` is the source of truth; `text` is only for search. Never write a body to the table while it may be open: use `docs.replace`, `docs.rewrite` (keeps the blocks that did not change), `docs.append` or `docs.edit`, and `writeInitial` for new pages. `docs.read` includes unsaved changes.
+- Index pages (`pages.isIndex`) show the tree of the pages inside them (`pagesBelow`, `web/src/page/index-tree.tsx`). Their body is empty and cannot be opened for editing: whatever writes bodies has to refuse them or turn the flag off.
 - Live documents are kept in memory, so only one instance of the server may run.
 - Node names and attributes in `shared/editor/schema.ts` are the stored format. Renaming one breaks existing pages.
 - Copying pages replaces UUIDs in bodies by text search, so keep references as plain UUIDs.
@@ -109,7 +110,7 @@ A single ESM TypeScript package on Node 22. Fastify, tRPC, Drizzle on Postgres, 
 - **Excalidraw** wants a public font server. The plugin in `vite.config.ts` serves the fonts locally and removes that address; the build fails on purpose if an update changes that line. Its "subsetting" warnings in the console are expected.
 - **`overrides` in `package.json`** replace vulnerable packages below Excalidraw. Check `npm audit` when updating it.
 - **Finding in a page** works on the DOM of the `article`, not on the document, and paints with CSS highlights. Tools inside the article (buttons, bars) have to be in `NOT_TEXT` in `find.tsx`, and fields with text people wrote in `FIELDS`.
-- **The version** at the bottom of the settings is the commit, read from `.git` by `vite.config.ts` when building. `.dockerignore` lets only the few files through that this needs. The dev server says "development".
+- **The version** at the bottom of the General settings is the commit, read from `.git` by `vite.config.ts` when building. `.dockerignore` lets only the few files through that this needs. The dev server says "development".
 - **Installing as an app:** `/manifest.webmanifest` comes from `server.ts`, because it has the name of the workspace. `web/public/sw.js` only shows `offline.html` when the server cannot be reached; it must not cache the app or pages. It is registered in the build only.
 
 ## Tests

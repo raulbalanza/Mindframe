@@ -66,6 +66,7 @@ export interface Plan {
   sectionName?: string;
   comments?: Omit<typeof comments.$inferInsert, "pageId">[];
   isTemplate?: boolean;
+  isIndex?: boolean;
   locked?: boolean;
   smallText?: boolean;
   archivedAt?: Date | null;

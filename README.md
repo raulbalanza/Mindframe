@@ -45,7 +45,7 @@ Every setting is explained in [.env.example](.env.example). Before you rely on i
 |---|---|
 | [Run Mindframe](docs/running.md) | Reverse proxy, storage for files, backups, updates |
 | [Sign-in](docs/sign-in.md) | Invitations, Keycloak and other OpenID Connect providers |
-| [Use Mindframe](docs/using.md) | Sections, private pages, favorites, archive, links, search in a page, drawings, installing it as an app |
+| [Use Mindframe](docs/using.md) | Sections, private pages, favorites, archive, index pages, links, search in a page, drawings, installing it as an app |
 | [Import](docs/import.md) | From Notion, Outline, another Mindframe, Markdown and CSV |
 | [Export](docs/export.md) | A page, or the whole workspace |
 | [Export format](docs/export-format.md) | For software that reads an export of the workspace |

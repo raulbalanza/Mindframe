@@ -11,6 +11,7 @@ import { getWorkspace } from "./auth/accounts.ts";
 import { comments, databaseProperties, databaseViews, files, pageGrants, pages, users } from "./db/index.ts";
 import { MissingFileError } from "./lib/storage.ts";
 import { cleanName, type ZipEntry } from "./lib/zip.ts";
+import { indexBody } from "./pages.ts";
 import { loadSections } from "./sections.ts";
 
 /**
@@ -104,6 +105,7 @@ export async function* workspaceEntries(app: App, actor: Actor, { includePrivate
         icon: page.icon,
         cover: page.cover,
         template: page.isTemplate,
+        index: page.isIndex,
         locked: page.locked,
         fullWidth: page.fullWidth,
         smallText: page.smallText,
@@ -130,7 +132,7 @@ export async function* workspaceEntries(app: App, actor: Actor, { includePrivate
       yield {
         path: `pages/${page.id}.md`,
         modified: page.updatedAt,
-        content: toMarkdown(body, {
+        content: toMarkdown(page.isIndex ? indexBody(page.id, (id) => (included.get(id)?.kind === "database" ? [] : (byParent.get(id) ?? []))) : body, {
           pageLink: (id) => {
             const target = included.get(id);
             return target ? { title: target.title || "Untitled", href: `${id}.${target.kind === "database" ? "json" : "md"}` } : null;

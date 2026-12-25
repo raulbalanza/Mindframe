@@ -186,6 +186,7 @@ export async function importArchive(app: Pick<App, "db" | "storage" | "env">, ac
       sectionId: isOpenTop ? place.sectionId : null,
       sectionName: isOpenTop && sameSections ? sections.get(page.sectionId ?? "") : undefined,
       isTemplate: page.template,
+      isIndex: page.index,
       locked: page.locked,
       fullWidth: page.fullWidth,
       smallText: page.smallText,

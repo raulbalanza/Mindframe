@@ -45,6 +45,7 @@ const pageSchema = z.object({
   icon: words,
   cover: words,
   template: flag,
+  index: flag,
   locked: flag,
   fullWidth: flag,
   smallText: flag,

@@ -97,7 +97,7 @@ export class Docs {
   private async openable(id: string) {
     if (!/^[0-9a-f-]{36}$/i.test(id)) return undefined;
     const [page] = await this.db.select().from(pages).where(eq(pages.id, id));
-    return page && !page.trashedAt && page.kind === "page" ? page : undefined;
+    return page && !page.trashedAt && page.kind === "page" && !page.isIndex ? page : undefined;
   }
 
   private async store(pageId: string, document: Y.Doc, author: Actor | undefined, mcp = false): Promise<void> {
