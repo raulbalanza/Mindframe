@@ -18,7 +18,12 @@ import { Sections } from "./sections.tsx";
 type Status = Outputs["auth"]["status"];
 const ROLE_LABELS: Record<Role, string> = { admin: "Administrator", member: "Member", guest: "Guest" };
 const ICON_TYPES = "image/png,image/jpeg,image/gif,image/webp,image/avif,image/svg+xml";
+/** Set by the build. Null when it did not know. */
+declare const __COMMIT__: string | null;
 const refreshStatus = () => queryClient.invalidateQueries({ queryKey: api.auth.status.queryKey() });
+
+/** The commit this was built from, to tell which version is running. */
+const Version = () => <footer className="version">Mindframe, {__COMMIT__ ? <>version <span title={__COMMIT__}>{/^[0-9a-f]{40}/.test(__COMMIT__) ? __COMMIT__.slice(0, 7) : __COMMIT__}</span></> : "unknown version"}</footer>;
 
 /** Two screens: the account of the person, and the workspace for administrators. */
 export function SettingsScreen({ status }: { status: Status }) {
@@ -30,6 +35,7 @@ export function SettingsScreen({ status }: { status: Status }) {
         <div className="plain">
           <h1>Your account</h1>
           <Account status={status} />
+          <Version />
         </div>
       </Screen>
     );
@@ -51,6 +57,7 @@ export function SettingsScreen({ status }: { status: Status }) {
         {tab === "mcp" && <Mcp />}
         {tab === "import" && <Import />}
         {tab === "export" && <Export />}
+        <Version />
       </div>
     </Screen>
   );

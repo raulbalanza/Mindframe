@@ -3,6 +3,10 @@ dist
 data
 test-results
 playwright-report
-.git
+# Only what says which commit this is
+.git/*
+!.git/HEAD
+!.git/packed-refs
+!.git/refs
 .env
 *.log

@@ -82,6 +82,7 @@ button.twist:hover { background: var(--mat-active); }
 .plain h1 { font-size: 28px; letter-spacing: -0.015em; margin-bottom: 8px; }
 .plain > p { color: var(--ink-2); margin-bottom: 22px; max-width: 62ch; }
 .plain section { padding: 22px 0; border-top: 1px solid var(--line); display: grid; gap: 14px; justify-items: start; }
+.plain .version { padding-top: 22px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 13px; }
 .plain h1 + section { margin-top: 18px; }
 .plain section > h2 { font-size: 17px; }
 .plain form { display: grid; gap: 12px; width: min(380px, 100%); }

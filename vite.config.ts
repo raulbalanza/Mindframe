@@ -1,10 +1,23 @@
-import { cpSync, createReadStream, existsSync } from "node:fs";
+import { cpSync, createReadStream, existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 
 const server = process.env.SERVER_URL ?? "http://localhost:3000";
+
+/** The commit that is checked out. Read without git, which the image for the build does not have. */
+function commit(): string | null {
+  const read = (name: string) => {
+    const file = fileURLToPath(new URL(`.git/${name}`, import.meta.url));
+    return existsSync(file) ? readFileSync(file, "utf8").trim() : "";
+  };
+  const head = read("HEAD");
+  const branch = /^ref: (.+)$/.exec(head)?.[1];
+  // Git moves the branches it has not touched for a while into one file.
+  const found = branch ? read(branch) || read("packed-refs").split("\n").find((line) => line.endsWith(` ${branch}`))?.split(" ")[0] : head;
+  return /^[0-9a-f]{40,64}$/.test(found ?? "") ? found! : null;
+}
 
 /**
  * Excalidraw fetches its fonts while it runs, so they have to be served next to the app. It also names a
@@ -37,10 +50,10 @@ function drawingFonts(): Plugin {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   root: "web",
   plugins: [react(), drawingFonts()],
-  define: { "process.env.IS_PREACT": JSON.stringify("false") },
+  define: { "process.env.IS_PREACT": JSON.stringify("false"), __COMMIT__: JSON.stringify(command === "build" ? commit() : "development") },
   build: { outDir: "../dist/web", emptyOutDir: true, chunkSizeWarningLimit: 1500 },
   server: {
     port: 5173,
@@ -57,4 +70,4 @@ export default defineConfig({
       "/live": { target: server, ws: true },
     },
   },
-});
+}));
