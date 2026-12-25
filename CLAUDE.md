@@ -4,6 +4,8 @@ A self-hosted workspace for documents, wikis and databases. **One deployment is 
 
 **Never copy code from other products**, and do not mention competing ones in code or documentation. The only exceptions are the imports from other products: their code, their options and their guides in `docs/import.md`.
 
+**The license is AGPL-3.0** (`LICENSE`). Add only packages whose license is compatible with it, such as MIT, ISC, BSD, Apache-2.0 or MPL-2.0.
+
 ## Commands
 
 | | |

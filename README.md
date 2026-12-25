@@ -51,3 +51,9 @@ Every setting is explained in [.env.example](.env.example). Before you rely on i
 | [Export format](docs/export-format.md) | For software that reads an export of the workspace |
 | [Connect apps over MCP](docs/mcp.md) | Set up AI assistants, and what they can do |
 | [Develop](docs/development.md) | Set up the project, run the tests |
+
+## License
+
+Copyright (C) 2026 raulbalanza
+
+Mindframe is free software under the [GNU Affero General Public License, version 3](LICENSE). You can use, change and share it, also at work. Whoever passes on a changed version, or lets others use one over a network, has to give those people its complete source code under the same license. There is no warranty.
