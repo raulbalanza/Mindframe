@@ -6,11 +6,11 @@ import { EMPTY_DOC, linkedPages, plainText, type JsonNode } from "../../shared/e
 import { keyBetween } from "../../shared/order.ts";
 import type { Actor } from "../access.ts";
 import type { App } from "../app.ts";
-import { databaseProperties, databaseViews, files, pageContent, pageLinks, pages, type Db } from "../db/index.ts";
+import { comments, databaseProperties, databaseViews, files, pageContent, pageGrants, pageLinks, pages, type Db } from "../db/index.ts";
 import { encodeDoc } from "../docs.ts";
 import { removeFiles } from "../lib/storage.ts";
-import { lockTree, positionFor } from "../pages.ts";
-import { loadSections } from "../sections.ts";
+import { lockTree, positionFor, type NewView } from "../pages.ts";
+import { loadSections, sectionNamed } from "../sections.ts";
 
 export interface ImportResult {
   /** The pages at the top level, with how many are inside each. */
@@ -27,6 +27,8 @@ export interface ImportChoices {
   private: PrivateChoice;
   /** The section to import into. In the private section, everything is for the person who imports only. */
   place: { access: "workspace" | "private"; sectionId: string | null };
+  /** Put pages into the sections they were in, by name. Then the place is for those that were in none. */
+  sameSections?: boolean;
   /** The time zone of the person who imports. */
   zone: string;
 }
@@ -55,6 +57,19 @@ export interface Plan {
   properties?: Record<string, PropertyValue>;
   /** Makes it a database. */
   columns?: { id: string; name: string; type: PropertyType; config: PropertyConfig }[];
+  /** Without any, a database gets a table. */
+  views?: NewView[];
+  /** Without one, the person who imports owns the page. */
+  ownerId?: string;
+  grants?: { userId: string; level: Level }[];
+  /** Goes before `sectionId`. The section is added when there is none of this name. */
+  sectionName?: string;
+  comments?: Omit<typeof comments.$inferInsert, "pageId">[];
+  isTemplate?: boolean;
+  locked?: boolean;
+  smallText?: boolean;
+  archivedAt?: Date | null;
+  archiveRootId?: string | null;
 }
 /** One entry for each page a file is used on, because files follow the permissions of their page. */
 export interface UsedFile {
@@ -137,10 +152,13 @@ export async function writeImport({ db, storage }: Pick<App, "db" | "storage">, 
 async function save(tx: Db, actor: Actor, plans: Plan[], contents: (typeof pageContent.$inferInsert)[], attached: (UsedFile & { key: string })[]): Promise<void> {
   await lockTree(tx);
   let position = await positionFor(tx, null);
+  const named = new Map<string, string>();
+  for (const { sectionName } of plans) if (sectionName && !named.has(sectionName)) named.set(sectionName, await sectionNamed(tx, sectionName));
   // Somebody may have deleted the chosen section during the import. Then they go to the first one.
   const open = new Set((await loadSections(tx)).map((section) => section.id));
-  const inserts = plans.map(({ body: _body, columns, ...plan }) => {
-    const row = { ...plan, kind: columns ? ("database" as const) : ("page" as const), ownerId: actor.id, sectionId: plan.sectionId && open.has(plan.sectionId) ? plan.sectionId : null };
+  const inserts = plans.map(({ body: _body, views: _views, grants: _grants, comments: _comments, sectionName, columns, ...plan }) => {
+    const sectionId = named.get(sectionName ?? "") ?? plan.sectionId;
+    const row = { ...plan, kind: columns ? ("database" as const) : ("page" as const), ownerId: plan.ownerId ?? actor.id, sectionId: sectionId && open.has(sectionId) ? sectionId : null };
     if (!plan.parentId) {
       row.position = position;
       position = keyBetween(position, null);
@@ -158,7 +176,15 @@ async function save(tx: Db, actor: Actor, plans: Plan[], contents: (typeof pageC
     return plan.columns!.map((column) => ({ ...column, databaseId: plan.id, position: (last = keyBetween(last, null)) }));
   });
   await inBatches(columns, 500, (batch) => tx.insert(databaseProperties).values(batch));
-  await inBatches(databases, 500, (batch) => tx.insert(databaseViews).values(batch.map((plan) => ({ databaseId: plan.id, name: "Table", type: "table" as const, position: keyBetween(null, null) }))));
+  const views = databases.flatMap((plan) => {
+    let last: string | null = null;
+    return (plan.views?.length ? plan.views : [{ name: "Table", type: "table" as const }]).map((view) => ({ ...view, databaseId: plan.id, position: (last = keyBetween(last, null)) }));
+  });
+  await inBatches(views, 500, (batch) => tx.insert(databaseViews).values(batch));
+  await inBatches(plans.flatMap(({ id, grants = [] }) => grants.map((grant) => ({ ...grant, pageId: id }))), 500, (batch) => tx.insert(pageGrants).values(batch));
+  // Replies point to the comment they belong to, so those go first.
+  const said = plans.flatMap(({ id, comments: list = [] }) => list.map((comment) => ({ ...comment, pageId: id })));
+  for (const some of [said.filter((comment) => !comment.threadId), said.filter((comment) => comment.threadId)]) await inBatches(some, 500, (batch) => tx.insert(comments).values(batch));
   const known = new Set(plans.map((plan) => plan.id));
   const links = plans.flatMap(({ id, body }) => (body ? linkedPages(body) : []).filter((target) => target !== id && known.has(target)).map((target) => ({ sourceId: id, targetId: target })));
   await inBatches(links, 1000, (batch) => tx.insert(pageLinks).values(batch));

@@ -15,7 +15,7 @@ A self-hosted workspace for documents, wikis and databases. One deployment is on
 - **Sharing:** pages are open to the workspace, private, shared with chosen people or guests, or public through a link.
 - **AI assistants** and other apps can read and write the sections you choose, over [MCP](#connect-apps-over-mcp).
 - **Your look:** give the workspace its own name, icon (an uploaded image or an emoji) and color scheme in **Workspace settings**. There are six schemes, each with a light and a dark version.
-- **Your data:** import from Notion, Outline, Markdown and CSV, export any page with everything below it as a zip.
+- **Your data:** import from Notion, Outline, Markdown and CSV. Export any page with everything below it as Markdown and CSV, or [the whole workspace](#export-the-workspace) in an open format that another Mindframe or other software can import.
 - **Sign-in** with accounts kept in Mindframe, with OpenID Connect (such as Keycloak), or both.
 
 ## Run it
@@ -102,6 +102,29 @@ The import adds everything or nothing, and tells you at the end what needs atten
 | Comments, old versions, drafts, templates, archived documents, share links, members and groups | Not in Outline's export |
 
 The import adds everything or nothing, and tells you at the end what needs attention. Importing again adds a second copy. Backups can be up to 5 GB; `MAX_IMPORT_MB` changes that. If a proxy stands in front of Mindframe, it has to allow uploads of that size.
+
+## Export the workspace
+
+An administrator opens **Workspace settings, Export** and gets a zip file with all pages, databases, comments and files, and the names and email addresses of the people. It is meant for moving to another Mindframe or to other software: everything is JSON, with the text of every page as Markdown too. The format is described in [docs/export-format.md](docs/export-format.md), which is also in every export.
+
+- Private pages are left out unless you include them, and then only those you can open. Everybody can export their own from the menu of a page, as Markdown and CSV.
+- The trash, old versions, public links and passwords are not in it. It does not replace a [backup](#backups).
+
+### Import it into another Mindframe
+
+1. Set up the other Mindframe and invite your team with the same email addresses. People are matched by them, and only during the import. Accounts are not created.
+2. There, an administrator opens **Workspace settings, Import**, chooses **Mindframe**, the section to import into and what happens to private pages, and chooses the zip file as it is. By default, pages go to the same sections as before, and missing sections are added.
+
+| In the export | In the other Mindframe |
+|---|---|
+| Pages, databases with their views, templates, the archive, files, dates, authors | The same |
+| Who can open a page | The same, for people with an account there and a confirmed email address. An invitation confirms it, open sign-up does not |
+| Private pages | Your choice: they go back to their owners (the default), are open to the workspace, or left out. When their owner has no account, they belong to the person who imports. In the section **Private**, only that person sees anything of the import |
+| Comments | Kept with the text they are about, but no longer marked in the page |
+| Links to pages, also as pasted addresses | Lead to the imported pages |
+| Name, icon and settings of the workspace | Not imported |
+
+The import adds everything or nothing, and tells you at the end what needs attention. Importing again adds a second copy. The limit for the size of the file is `MAX_IMPORT_MB`.
 
 ## Sections
 

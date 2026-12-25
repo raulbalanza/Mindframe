@@ -61,6 +61,17 @@ export async function createSection(db: Db, name: string): Promise<string> {
   });
 }
 
+/** The section of this name, added when there is none. The caller holds the lock. */
+export async function sectionNamed(tx: Db, name: string): Promise<string> {
+  const all = await loadSections(tx);
+  const wanted = name.trim().slice(0, 100);
+  const found = all.find((section) => section.name.toLowerCase() === wanted.toLowerCase());
+  if (found) return found.id;
+  if (!wanted || TAKEN.includes(wanted.toLowerCase())) return all[0]!.id;
+  const [created] = await tx.insert(sections).values({ name: wanted, position: keyBetween(all.at(-1)?.position, null) }).returning();
+  return created!.id;
+}
+
 export async function renameSection(db: Db, id: string, name: string): Promise<void> {
   await db.transaction(async (tx) => {
     await lockTree(tx);

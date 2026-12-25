@@ -14,3 +14,5 @@ await build({
   packages: "external",
 });
 cpSync("server/db/migrations", "dist/server/migrations", { recursive: true });
+// Goes into every export of the workspace.
+cpSync("docs/export-format.md", "dist/server/export-format.md");

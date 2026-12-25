@@ -1,3 +1,4 @@
+import { strToU8, zipSync } from "fflate";
 import { expect, test } from "@playwright/test";
 import { body, join, newPage } from "./helpers.ts";
 
@@ -393,4 +394,38 @@ test("choose a color scheme for the workspace", async ({ page, browser }) => {
     await expect(page.locator("html")).toHaveAttribute("data-scheme", "pine");
   }
   await expect.poll(() => mat(page)).toBe(before);
+});
+
+test("import the export of a Mindframe workspace", async ({ page }) => {
+  const id = "b0000000-0000-4000-8000-000000000001";
+  const json = (value: unknown) => strToU8(JSON.stringify(value));
+  const access = { mode: "workspace", level: "edit", ownerId: null };
+  const zip = zipSync({
+    "mindframe.json": json({ format: "mindframe-export", version: 1, sections: [{ id: "s", name: "Harbor office" }], people: [{ id: "p", name: "Olga", email: "olga@example.net" }], pages: [{ id, parentId: null }, { id: "secret", parentId: null }] }),
+    [`pages/${id}.json`]: json({ kind: "page", title: "Tide tables", icon: "🌊", sectionId: "s", access, body: { type: "doc", content: [{ type: "callout", attrs: { emoji: "⚓", color: "sky" }, content: [{ type: "paragraph", content: [{ type: "text", text: "High water at noon." }] }] }] }, comments: [{ id: "c", authorId: "p", body: "Checked", quote: "at noon" }] }),
+    "pages/secret.json": json({ kind: "page", title: "Captains log", access: { mode: "private", ownerId: "p" }, body: { type: "doc", content: [{ type: "paragraph" }] } }),
+  });
+  await page.goto("/settings/import");
+  await page.getByRole("link", { name: "Mindframe" }).click();
+  await expect(page.getByRole("heading", { name: "Import from Mindframe" })).toBeVisible();
+  const section = page.getByRole("combobox", { name: "Import into the section" });
+  await expect(section).toHaveValue("same");
+  await expect(page.getByText("They go back to the people they belong to.")).toBeVisible();
+  await page.screenshot({ path: "test-results/shots/mindframe-options.png", fullPage: true });
+  await section.selectOption({ label: "Private (only you)" });
+  await expect(page.getByRole("radio", { name: "Open them to the workspace" })).toHaveCount(0);
+  await section.selectOption("same");
+  await page.locator('input[type="file"]').setInputFiles({ name: "export.zip", mimeType: "application/zip", buffer: Buffer.from(zip) });
+  await expect(page.getByRole("heading", { name: "Imported 2 pages" })).toBeVisible();
+  await expect(page.locator(".imported li", { hasText: "Captains log" })).toContainText("private");
+  await expect(page.locator(".notes")).toContainText("Olga");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.screenshot({ path: "test-results/shots/mindframe-import-dark.png", fullPage: true });
+  await page.emulateMedia({ colorScheme: "light" });
+  // The new section is there without loading the page again.
+  await page.locator(".tree-section", { hasText: "Harbor office" }).getByRole("link", { name: "Tide tables" }).click();
+  await expect(body(page)).toContainText("High water at noon.");
+  await page.getByRole("button", { name: "Comments" }).click();
+  await expect(page.locator(".comment")).toContainText("Checked");
+  await page.screenshot({ path: "test-results/shots/mindframe-page.png" });
 });

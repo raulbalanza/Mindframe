@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { strFromU8, unzipSync } from "fflate";
 import { expect, test } from "@playwright/test";
 import { body, newPage, slash } from "./helpers.ts";
 
@@ -158,4 +159,26 @@ test("import Markdown from the workspace settings", async ({ page }) => {
   await chooser.setFiles({ name: "Tea.md", mimeType: "text/markdown", buffer: Buffer.from("# Tea\n\nThree minutes.\n") });
   await page.waitForURL(/\/p\//);
   await expect(body(page)).toContainText("Three minutes.");
+});
+
+test("export the workspace for other software", async ({ page }) => {
+  await newPage(page, "Packing list");
+  await page.goto("/settings/workspace");
+  await page.getByRole("link", { name: "Export", exact: true }).click();
+  const names = async () => {
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Export workspace" }).click()]);
+    expect(download.suggestedFilename()).toMatch(/^Northwind Studio \d{4}-\d\d-\d\d\.zip$/);
+    const zip = unzipSync(await readFile(await download.path()));
+    expect(Object.keys(zip)).toContain("FORMAT.md");
+    return (JSON.parse(strFromU8(zip["mindframe.json"]!)) as { pages: { title: string }[] }).pages.map(({ title }) => title);
+  };
+  // Pages of the starting content, but not the private one.
+  const open = await names();
+  expect(open).toContain("Getting started");
+  expect(open).not.toContain("Packing list");
+  await page.getByRole("switch", { name: "Include private pages" }).click();
+  await page.screenshot({ path: "test-results/shots/export.png" });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.screenshot({ path: "test-results/shots/export-dark.png" });
+  expect(await names()).toContain("Packing list");
 });

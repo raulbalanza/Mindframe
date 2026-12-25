@@ -10,6 +10,7 @@ import { applyTheme, theme, type Theme } from "../lib/store.ts";
 import { Avatar, CommitInput, copyText, Dialog, EmojiPicker, Popover, Switch, WorkspaceIcon } from "../ui/kit.tsx";
 import { toast } from "../ui/toast.tsx";
 import { Screen } from "../shell/home.tsx";
+import { Export } from "./export.tsx";
 import { Import } from "./import.tsx";
 import { AppKeys, Mcp } from "./mcp.tsx";
 import { Sections } from "./sections.tsx";
@@ -33,7 +34,7 @@ export function SettingsScreen({ status }: { status: Status }) {
       </Screen>
     );
   }
-  if (!admin || !["workspace", "members", "import", "mcp"].includes(tab ?? "")) return <Navigate to="/settings/account" replace />;
+  if (!admin || !["workspace", "members", "import", "export", "mcp"].includes(tab ?? "")) return <Navigate to="/settings/account" replace />;
   return (
     <Screen title="Workspace settings">
       <div className="plain">
@@ -42,12 +43,14 @@ export function SettingsScreen({ status }: { status: Status }) {
           <NavLink to="/settings/workspace">General</NavLink>
           <NavLink to="/settings/members">Members</NavLink>
           <NavLink to="/settings/import">Import</NavLink>
+          <NavLink to="/settings/export">Export</NavLink>
           <NavLink to="/settings/mcp">MCP</NavLink>
         </nav>
         {tab === "workspace" && <Workspace status={status} />}
         {tab === "members" && <Members status={status} />}
         {tab === "mcp" && <Mcp />}
         {tab === "import" && <Import />}
+        {tab === "export" && <Export />}
       </div>
     </Screen>
   );

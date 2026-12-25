@@ -37,9 +37,10 @@ A single ESM TypeScript package on Node 22. Fastify, tRPC, Drizzle on Postgres, 
 - `server.ts` sets up HTTP, CSP, WebSockets and the regular clean-up; `app.ts` is the `App` object that handlers get; `env.ts` reads all settings (document new ones in `.env.example`)
 - `access.ts`: permission checks. `pages.ts`: create, move, copy, trash, archive. `sections.ts`: sections of the sidebar, and where new pages go (`placeFor`). `docs.ts`: page bodies
 - `routers/`: the tRPC API. `trpc.ts`: `publicProcedure`, `authed`, `memberOnly`, `adminOnly`
+- `workspace-export.ts`: the export of the whole workspace for other software. `export.ts` has the routes and the export of a page as Markdown and CSV. Both write with `lib/zip.ts`
 - `files.ts`, `export.ts` and `imports/index.ts` are plain HTTP routes (`/files`, `/export`, `/import`), because they stream
 - `auth/`: accounts, sessions, OIDC. `import.ts`: single Markdown and CSV files
-- `imports/`: what imports from other products share. `index.ts` has the route, the list of sources and the `Importer` (one at a time), `write.ts` saves pages, databases and files, all or nothing. `outline/` reads a JSON backup (`backup` the zip, `convert` the documents). `notion/` reads an HTML export (`archive` the zip and its pages, `import` works out the tree and the databases, `convert` the bodies, `columns` the properties, `dates`)
+- `imports/`: what all imports share. `index.ts` has the route, the list of sources and the `Importer` (one at a time), `write.ts` saves pages, databases and files, all or nothing. `mindframe/` reads the export of a workspace (`archive` the zip, `import` people, access and databases, `convert` the bodies and views). `outline/` reads a JSON backup (`backup` the zip, `convert` the documents). `notion/` reads an HTML export (`archive` the zip and its pages, `import` works out the tree and the databases, `convert` the bodies, `columns` the properties, `dates`)
 - `mcp/`: the endpoint for apps (`/mcp`). `index.ts` checks the key, `tools.ts` has the tools, `reach.ts` says what apps may open, `body.ts` turns changed Markdown back into blocks, `values.ts` does the same for properties
 - `search.ts`: the search, for people and apps
 - `events.ts`: tells browsers what changed. `notify.ts`: inbox
@@ -79,6 +80,8 @@ A single ESM TypeScript package on Node 22. Fastify, tRPC, Drizzle on Postgres, 
 **Live updates**: a mutation calls `events.broadcast(...)` with ids only, and `web/src/lib/live.ts` refetches. New kinds of data need a case there.
 
 **Files** are always served by Mindframe at `/files/:id`, which checks access to their page (`?share=` on public pages); the storage is never exposed. In the editor, get addresses from `useFileUrl()`.
+
+**The export format** in `docs/export-format.md` is a promise to other software. A new block, mark, property type or field of a page has to be added to `workspace-export.ts` and that document (a test compares the names). `server/mindframe/` reads the format back, so a new field belongs there too (a test exports, imports and exports again, and compares). Additions keep the version; changing or removing something needs a new one. The export contains only what the person can open: names of other pages must not get out either, for example in the label of a mention.
 
 **Security policy** (`server/server.ts`): scripts, fonts and connections only from the app itself, without `eval` or WebAssembly; only images, media and embedded frames may come from other sites. Do not loosen it for a library. It does not apply on the Vite dev server, so check new libraries in the build. Links from people go through `safeUrl`.
 
