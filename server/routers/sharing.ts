@@ -8,7 +8,8 @@ import { getWorkspace } from "../auth/accounts.ts";
 import { pageGrants, pages, shares, users } from "../db/index.ts";
 import { badRequest, notFound } from "../lib/errors.ts";
 import { notify } from "../notify.ts";
-import { claim, loadDatabase, requirePrivateSpace } from "../pages.ts";
+import { claim, loadDatabase } from "../pages.ts";
+import { findSection, requirePrivateSpace } from "../sections.ts";
 import { authed, publicProcedure, router, type Context } from "../trpc.ts";
 import { loadRows } from "./databases.ts";
 
@@ -63,9 +64,11 @@ export const sharingRouter = router({
       if (input.access === "workspace" && ctx.user.role === "guest") throw badRequest("Guests cannot open a page to the workspace.");
       if (input.access === "private" && !page.parentId) await requirePrivateSpace(ctx.db, page);
       const change = input.access === page.access ? {} : await claim(ctx.db, ctx.user, page, input.access);
+      // Back to the section it was in before, if there was one.
+      const sectionId = input.access === "workspace" && !page.parentId ? (page.sectionId ?? (await findSection(ctx.db))) : page.sectionId;
       await ctx.db
         .update(pages)
-        .set({ access: input.access, ...change, workspaceLevel: input.workspaceLevel ?? page.workspaceLevel })
+        .set({ access: input.access, ...change, sectionId, workspaceLevel: input.workspaceLevel ?? page.workspaceLevel })
         .where(eq(pages.id, page.id));
       await changed(ctx, page.id);
     }),

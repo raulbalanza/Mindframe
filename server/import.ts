@@ -52,7 +52,7 @@ function guessType(values: string[]): PropertyType {
 export async function csvToDatabase(
   db: Db,
   actor: Actor,
-  input: { title: string; csv: string; parentId: string | null; access: AccessMode },
+  input: { title: string; csv: string; parentId: string | null; access: AccessMode; sectionId?: string | null },
 ): Promise<string> {
   const [header, ...body] = parseCsv(input.csv);
   if (!header) throw badRequest(`“${input.title}” is empty.`);
@@ -72,7 +72,7 @@ export async function csvToDatabase(
     return value;
   };
   return db.transaction(async (tx) => {
-    const page = await createPage(tx, actor, { title: input.title, kind: "database", parentId: input.parentId, access: input.access });
+    const page = await createPage(tx, actor, { title: input.title, kind: "database", parentId: input.parentId, access: input.access, sectionId: input.sectionId });
     await defineDatabase(tx, page.id, columns, [{ name: "Table", type: "table" }]);
     let position: string | null = null;
     const values = body.map((row) => ({

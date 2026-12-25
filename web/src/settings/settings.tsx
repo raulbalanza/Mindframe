@@ -10,6 +10,7 @@ import { Avatar, CommitInput, copyText, Dialog, EmojiPicker, Logo, Popover, Swit
 import { toast } from "../ui/toast.tsx";
 import { Screen } from "../shell/home.tsx";
 import { ImportFiles, ImportFromOutline } from "./import.tsx";
+import { Sections } from "./sections.tsx";
 
 type Status = Outputs["auth"]["status"];
 const ROLE_LABELS: Record<Role, string> = { admin: "Administrator", member: "Member", guest: "Guest" };
@@ -238,12 +239,9 @@ function Workspace({ status }: { status: Status }) {
           <div><CommitInput aria-label="Workspace name" style={{ maxWidth: 320 }} value={workspace.name} maxLength={100} onCommit={(name) => name.trim() && update.mutate({ name })} /></div>
         </div>
       </section>
+      <Sections privateSpace={workspace.privateSpace} onPrivateSpace={(privateSpace) => update.mutate({ privateSpace })} />
       <section>
         <h2>Pages</h2>
-        <div className="setting">
-          <div><span className="label">Private pages</span><p className="hint">Everyone has a private space, for pages that only they can see until they share them. When off, new pages go to the workspace. Private pages that already exist stay private.</p></div>
-          <Switch label="Private pages" checked={workspace.privateSpace} onChange={(privateSpace) => update.mutate({ privateSpace })} />
-        </div>
         <div className="setting">
           <div><span className="label">Subpages in favorites</span><p className="hint">Favorites can be unfolded in the sidebar, to browse the pages inside them.</p></div>
           <Switch label="Subpages in favorites" checked={workspace.favoriteSubpages} onChange={(favoriteSubpages) => update.mutate({ favoriteSubpages })} />

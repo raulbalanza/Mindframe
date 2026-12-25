@@ -33,6 +33,10 @@ function apply(event: LiveEvent): void {
       refresh(api.members.list.queryKey());
       refresh(api.auth.status.queryKey());
       break;
+    case "sections":
+      refresh(api.sections.list.queryKey());
+      refresh(api.pages.tree.queryKey());
+      break;
     case "workspace":
       refresh(api.auth.status.queryKey());
       refresh(api.pages.archived.queryKey());

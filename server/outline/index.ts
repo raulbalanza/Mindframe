@@ -8,9 +8,9 @@ import type { FastifyInstance } from "fastify";
 import type { Actor } from "../access.ts";
 import type { App } from "../app.ts";
 import { readSession, SESSION_COOKIE } from "../auth/sessions.ts";
-import { hasPrivateSpace } from "../pages.ts";
+import { hasPrivateSpace, placeFor } from "../sections.ts";
 import { openBackup } from "./backup.ts";
-import { importBackup, PRIVATE_CHOICES, type ImportResult, type PrivateChoice } from "./import.ts";
+import { importBackup, PRIVATE_CHOICES, type ImportChoices, type ImportResult } from "./import.ts";
 
 export type ImportState =
   | { state: "none" }
@@ -34,7 +34,7 @@ export class Importer {
   }
 
   /** Take in a file and start importing it. Fails right away when it is not a backup. */
-  async start(app: App, actor: Actor, choice: PrivateChoice, receive: (file: string) => Promise<void>, log: (error: unknown) => void): Promise<void> {
+  async start(app: App, actor: Actor, choices: ImportChoices, receive: (file: string) => Promise<void>, log: (error: unknown) => void): Promise<void> {
     this.receiving = true;
     const folder = await mkdtemp(path.join(tmpdir(), "mindframe-import-"));
     const tidy = () => rm(folder, { recursive: true, force: true });
@@ -44,7 +44,7 @@ export class Importer {
       const backup = await openBackup(file);
       this.startedBy = actor.id;
       this.state = { state: "running", phase: "pages", done: 0, total: 0 };
-      importBackup(app, actor, backup, choice, (phase, done, total) => (this.state = { state: "running", phase, done, total }))
+      importBackup(app, actor, backup, choices, (phase, done, total) => (this.state = { state: "running", phase, done, total }))
         .then(
           (result) => {
             this.state = { state: "done", result };
@@ -75,16 +75,19 @@ export function registerOutlineImport(server: FastifyInstance, app: App): void {
     if (session?.user.role !== "admin") return reply.code(403).send({ message: "Only administrators can do that." });
     if (app.importer.busy) return reply.code(409).send({ message: "Another import is still running. Wait until it is done." });
     const allowed = await hasPrivateSpace(app.db);
-    const wish = (request.query as { private?: string }).private;
+    const { private: wish, section } = request.query as { private?: string; section?: string };
     // Without a choice, nothing that was private becomes visible to others.
     const choice = wish === undefined ? (allowed ? "private" : "skip") : PRIVATE_CHOICES.find((entry) => entry === wish);
     if (!choice) return reply.code(400).send({ message: "Choose what to do with private collections." });
     if (choice === "private" && !allowed) return reply.code(400).send({ message: "Private pages are turned off in this workspace. Choose something else for private collections." });
+    const place = await placeFor(app.db, session.user, section || "workspace").catch((error: Error) => error);
+    if (place instanceof Error) return reply.code(400).send({ message: place.message });
+    if (place.access === "private" && choice === "workspace") return reply.code(400).send({ message: "In your private section nothing is open to the workspace. Choose something else for private collections." });
     const part = await request.file({ limits: { fileSize: app.env.MAX_IMPORT_MB * 1024 * 1024 } });
     if (!part) return reply.code(400).send({ message: "Choose a file to import." });
     const tooLarge = () => reply.code(413).send({ message: `Backups can be up to ${app.env.MAX_IMPORT_MB} MB. MAX_IMPORT_MB in the server configuration changes that.` });
     try {
-      await app.importer.start(app, session.user, choice, (file) => pipeline(part.file, createWriteStream(file)), (error) => request.log.error(error, "Import failed"));
+      await app.importer.start(app, session.user, { private: choice, place }, (file) => pipeline(part.file, createWriteStream(file)), (error) => request.log.error(error, "Import failed"));
     } catch (error) {
       part.file.resume();
       if (part.file.truncated) return tooLarge();

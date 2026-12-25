@@ -5,7 +5,7 @@ import { useNavigate } from "react-router";
 import { atLeast } from "../../../shared/access.ts";
 import { api, queryClient } from "../lib/api.ts";
 import { timeAgo, titleOf } from "../lib/format.ts";
-import { useMe, usePrivateSpace } from "../lib/session.tsx";
+import { usePrivateSpace, useSections } from "../lib/session.tsx";
 import { Dialog, PageIcon } from "../ui/kit.tsx";
 import { toast } from "../ui/toast.tsx";
 
@@ -100,7 +100,7 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
 
 /** Choose a new place for a page. */
 export function MovePage({ page, onClose }: { page: { id: string; title: string; parentId: string | null; level: string }; onClose: () => void }) {
-  const me = useMe();
+  const sections = useSections();
   const privateSpace = usePrivateSpace();
   const [query, setQuery] = useState("");
   const { data: tree } = useQuery(api.pages.tree.queryOptions());
@@ -119,10 +119,12 @@ export function MovePage({ page, onClose }: { page: { id: string; title: string;
     return (tree ?? []).filter((entry) => atLeast(entry.level, "edit") && !isBelow(entry.id) && entry.id !== page.parentId);
   }, [tree, page.id, page.parentId]);
   const wanted = query.toLowerCase().trim();
-  const top: Choice[] = page.level === "full" && !wanted
+  // Changing the section shows the page to nobody new, so that takes no more than editing it.
+  const here = tree?.find((entry) => entry.id === page.id)?.sectionId;
+  const top: Choice[] = (page.level === "full" || here) && !wanted
     ? [
-        ...(me.role === "guest" ? [] : [{ id: "workspace", run: () => move.mutate({ id: page.id, parentId: null, section: "workspace" as const }), view: <><Building2 size={17} /><span>Workspace</span><span className="where">Open to everyone</span></> }]),
-        ...(privateSpace ? [{ id: "private", run: () => move.mutate({ id: page.id, parentId: null, section: "private" as const }), view: <><Lock size={17} /><span>Private</span><span className="where">Only you</span></> }] : []),
+        ...sections.filter(({ id }) => id !== here).map(({ id, name }) => ({ id, run: () => move.mutate({ id: page.id, parentId: null, section: id }), view: <><Building2 size={17} /><span>{name}</span><span className="where">Open to everyone</span></> })),
+        ...(privateSpace && page.level === "full" ? [{ id: "private", run: () => move.mutate({ id: page.id, parentId: null, section: "private" as const }), view: <><Lock size={17} /><span>Private</span><span className="where">Only you</span></> }] : []),
       ]
     : [];
   const choices = [

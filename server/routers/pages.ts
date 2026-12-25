@@ -12,7 +12,8 @@ import { getWorkspace } from "../auth/accounts.ts";
 import { badRequest, notFound } from "../lib/errors.ts";
 import { removeFiles } from "../lib/storage.ts";
 import { csvToDatabase } from "../import.ts";
-import { archivedAbove, archivePage, createPage, DEFAULT_DATABASE, defineDatabase, destroyPages, duplicatePage, hasPrivateSpace, loadArchive, loadDatabase, movePage, restorePage, sectionFor, trashPage, unarchivePage } from "../pages.ts";
+import { archivedAbove, archivePage, createPage, DEFAULT_DATABASE, defineDatabase, destroyPages, duplicatePage, loadArchive, loadDatabase, movePage, restorePage, trashPage, unarchivePage } from "../pages.ts";
+import { hasPrivateSpace, loadSections, placeFor } from "../sections.ts";
 import { decodeDoc } from "../docs.ts";
 import { authed, memberOnly, router } from "../trpc.ts";
 
@@ -23,7 +24,11 @@ const coverInput = z
   .regex(new RegExp(`^(wash:(${COLORS.join("|")})|file:[0-9a-f-]{36})$`))
   .nullable();
 
+/** See `SectionWish`. */
+const sectionInput = z.union([z.enum(["workspace", "private"]), z.uuid()]).optional();
+
 interface TreeRow extends AccessNode {
+  sectionId: string | null;
   kind: "page" | "database";
   title: string;
   icon: string | null;
@@ -38,12 +43,12 @@ export const pagesRouter = router({
     const all = await rows<TreeRow>(
       ctx.db,
       sql`with recursive tree as (
-        select id, parent_id, access, workspace_level, owner_id, kind, title, icon, position
+        select id, parent_id, access, workspace_level, owner_id, section_id, kind, title, icon, position
         from pages where parent_id is null and trashed_at is null and archived_at is null and not is_template
         union all
-        select p.id, p.parent_id, p.access, p.workspace_level, p.owner_id, p.kind, p.title, p.icon, p.position
+        select p.id, p.parent_id, p.access, p.workspace_level, p.owner_id, p.section_id, p.kind, p.title, p.icon, p.position
         from pages p join tree t on p.parent_id = t.id where p.trashed_at is null and p.archived_at is null and t.kind <> 'database'
-      ) select id, parent_id as "parentId", access, workspace_level as "workspaceLevel", owner_id as "ownerId",
+      ) select id, parent_id as "parentId", access, workspace_level as "workspaceLevel", owner_id as "ownerId", section_id as "sectionId",
                kind, title, icon, position from tree`,
     );
     const grants = await ctx.db.select().from(pageGrants).where(eq(pageGrants.userId, ctx.user.id));
@@ -67,6 +72,7 @@ export const pagesRouter = router({
         if (allowed && !(page.parentId && reachable.has(page.parentId))) visible.set(page.id, { ...page, level: allowed });
       }
     }
+    const open = (await loadSections(ctx.db)).map((entry) => entry.id);
     return [...visible.values()].map((page) => {
       const isRoot = !page.parentId || !visible.has(page.parentId);
       const section = !isRoot
@@ -86,6 +92,8 @@ export const pagesRouter = router({
         level: page.level,
         restricted: !isRoot && page.access === "private",
         section,
+        /** Which one, for "workspace". */
+        sectionId: section === "workspace" ? (open.find((entry) => entry === page.sectionId) ?? open[0] ?? null) : null,
       };
     });
   }),
@@ -182,7 +190,7 @@ export const pagesRouter = router({
       z.object({
         id: z.uuid().optional(),
         parentId: z.uuid().nullable().default(null),
-        section: z.enum(["workspace", "private"]).optional(),
+        section: sectionInput,
         kind: z.enum(["page", "database"]).default("page"),
         title: z.string().max(1000).default(""),
         icon: iconInput.optional(),
@@ -195,11 +203,11 @@ export const pagesRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const parent = input.parentId ? await requirePage(ctx.db, ctx.user, input.parentId, "edit") : null;
-      const access: AccessMode = parent ? "inherit" : await sectionFor(ctx.db, ctx.user, input.section);
+      const place: { access: AccessMode; sectionId: string | null } = parent ? { access: "inherit", sectionId: null } : await placeFor(ctx.db, ctx.user, input.section);
       let page;
       if (input.templateId) {
         const template = await requirePage(ctx.db, ctx.user, input.templateId, "view");
-        page = await duplicatePage(ctx.db, ctx.user, template, { parentId: input.parentId, access });
+        page = await duplicatePage(ctx.db, ctx.user, template, { parentId: input.parentId, ...place });
       } else {
         const properties: Record<string, PropertyValue> = {};
         if (parent?.kind === "database") {
@@ -219,7 +227,7 @@ export const pagesRouter = router({
           }
         }
         page = await ctx.db.transaction(async (tx) => {
-          const created = await createPage(tx, ctx.user, { ...input, access, properties, body: input.kind === "page" ? EMPTY_DOC : undefined });
+          const created = await createPage(tx, ctx.user, { ...input, ...place, properties, body: input.kind === "page" ? EMPTY_DOC : undefined });
           if (input.kind === "database") await defineDatabase(tx, created.id, DEFAULT_DATABASE.properties, DEFAULT_DATABASE.views);
           return created;
         });
@@ -258,7 +266,7 @@ export const pagesRouter = router({
     }),
 
   move: authed
-    .input(z.object({ id: z.uuid(), parentId: z.uuid().nullable(), section: z.enum(["workspace", "private"]).optional(), afterId: z.uuid().nullable().optional() }))
+    .input(z.object({ id: z.uuid(), parentId: z.uuid().nullable(), section: sectionInput, afterId: z.uuid().nullable().optional() }))
     .mutation(async ({ ctx, input }) => {
       const [before] = await ctx.db.select().from(pages).where(eq(pages.id, input.id));
       const moved = await movePage(ctx.db, ctx.user, input);
@@ -281,6 +289,7 @@ export const pagesRouter = router({
     const copy = await duplicatePage(ctx.db, ctx.user, page, {
       parentId: canStay ? page.parentId : null,
       access: canStay && page.access === "workspace" ? "workspace" : "private",
+      sectionId: canStay ? page.sectionId : null,
       title: page.title ? `${page.title} (copy)` : "",
       afterId: canStay ? page.id : undefined,
     });
@@ -442,17 +451,17 @@ export const pagesRouter = router({
     .input(
       z.object({
         parentId: z.uuid().nullable().default(null),
-        section: z.enum(["workspace", "private"]).optional(),
+        section: sectionInput,
         files: z.array(z.object({ name: z.string().max(500), content: z.string().max(5_000_000) })).min(1).max(100),
       }),
     )
     .mutation(async ({ ctx, input }) => {
       if (input.parentId) await requirePage(ctx.db, ctx.user, input.parentId, "edit");
-      const access: AccessMode = input.parentId ? "inherit" : await sectionFor(ctx.db, ctx.user, input.section);
+      const target: { access: AccessMode; sectionId: string | null } = input.parentId ? { access: "inherit", sectionId: null } : await placeFor(ctx.db, ctx.user, input.section);
       const created: string[] = [];
       for (const file of input.files) {
         const name = file.name.replace(/^.*\//, "").replace(/\.[^.]+$/, "");
-        const place = { parentId: input.parentId, access };
+        const place = { parentId: input.parentId, ...target };
         if (/\.csv$/i.test(file.name)) {
           created.push(await csvToDatabase(ctx.db, ctx.user, { ...place, title: name, csv: file.content }));
           continue;

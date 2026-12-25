@@ -1,6 +1,6 @@
 # Mindframe
 
-A self-hosted workspace for documents, wikis and databases, in the spirit of Notion. One deployment is one workspace.
+A self-hosted workspace for documents, wikis and databases. One deployment is one workspace.
 
 ![The starting page](docs/screenshot.png)
 
@@ -57,7 +57,7 @@ Run one instance of the app. Live editing keeps open documents in memory, so two
 
 1. Set up Mindframe and invite your team. Authors and mentions are matched to people by email address, and only during the import.
 2. In Outline, go to **Settings, Export** and export the workspace as **JSON**, with attachments. Tick private collections if you want them.
-3. In Mindframe, an administrator opens **Workspace settings, Import** from the menu at the top left, chooses what happens to private collections, and chooses the zip file.
+3. In Mindframe, an administrator opens **Workspace settings, Import** from the menu at the top left, chooses the section to import into and what happens to private collections, and chooses the zip file. In the section **Private**, only the person who imports sees the result.
 
 | In Outline | In Mindframe |
 |---|---|
@@ -73,11 +73,17 @@ Run one instance of the app. Live editing keeps open documents in memory, so two
 
 The import adds everything or nothing, and tells you at the end what needs attention. Importing again adds a second copy. Backups can be up to 5 GB; `MAX_IMPORT_MB` changes that. If a proxy stands in front of Mindframe, it has to allow uploads of that size.
 
-## Private pages
+## Sections
 
-Everyone has a private space, for pages that only they can see until they share them. An administrator can turn that off for the whole workspace in **Workspace settings**. Then:
+The sidebar is divided into sections. A new workspace has one, called *Workspace*. Administrators add, rename, sort and delete sections in **Workspace settings**. When one is deleted, its pages move to another section.
 
-- New pages, copies and imports go to the workspace, and pages cannot be moved to a private space. Guests add pages inside the pages shared with them.
+Every member sees all sections and can add pages to them, drag pages from one to another, and choose one when importing Markdown or CSV. Sections do not limit who can open a page; that is set on the page itself, under **Share**. Guests see no sections, only the pages shared with them.
+
+### Private pages
+
+**Private** is a special section that everyone has for themselves, for pages that only they can see until they share them. An administrator can turn that off for the whole workspace in **Workspace settings**. Then:
+
+- New pages and imports go to the first section unless another one is chosen, and pages cannot be made private at the top level. Guests add pages inside the pages shared with them.
 - Private pages that already exist stay private and can still be edited. Their owners can move them to the workspace. Administrators do not get to see them.
 - A page inside another one can still be limited to chosen people.
 

@@ -145,3 +145,79 @@ test("list archived pages without their parents", async ({ page }) => {
   await page.goto("/archive");
   await expect(page.locator(".archive-row", { hasText: "Atlas" })).toBeVisible();
 });
+
+test("divide the sidebar into sections, and import into one", async ({ page, browser }) => {
+  const bob = await join(page, browser, "Sectio");
+  const section = (who: typeof page, name: string) => who.locator(".tree-section").filter({ has: who.getByRole("button", { name, exact: true }) });
+  await page.goto("/settings/workspace");
+  const name = page.getByRole("textbox", { name: "Name of the new section" });
+  for (const title of ["Engineering", "People"]) {
+    await name.fill(title);
+    await page.getByRole("button", { name: "Add section" }).click();
+    await expect(name).toHaveValue("");
+    // Everybody sees it at once.
+    await expect(section(bob, title)).toContainText("Pages here are open to everyone.");
+  }
+  await name.fill("people");
+  await page.getByRole("button", { name: "Add section" }).click();
+  await expect(page.getByRole("alert")).toContainText("already a section called “people”");
+  await name.fill("");
+  await page.getByRole("button", { name: "Move People up" }).click();
+  const heads = bob.locator(".tree-section .tree-head .name");
+  await expect.poll(async () => (await heads.allTextContents()).filter((text) => !/Favorites|Shared/.test(text))).toEqual(["Workspace", "People", "Engineering", "Private"]);
+  const field = page.getByRole("textbox", { name: "Name of the section People" });
+  await field.fill("Workspace");
+  await field.press("Enter");
+  await expect(page.locator(".toast")).toContainText("already a section");
+  await expect(field).toHaveValue("People");
+  await field.fill("Team");
+  await field.press("Enter");
+  await expect(section(bob, "Team")).toBeVisible();
+  await page.screenshot({ path: "test-results/shots/sections-settings.png", fullPage: true });
+
+  // Bob adds a page to one, drags it to another, and moves it back with the dialog.
+  await section(bob, "Engineering").locator(".tree-head").hover();
+  await bob.getByRole("button", { name: "New page in Engineering" }).click();
+  await bob.waitForURL(/\/p\//);
+  await bob.getByRole("textbox", { name: "Title" }).fill("Runbook");
+  const link = (who: typeof page, list: string) => section(who, list).getByRole("link", { name: "Runbook", exact: true });
+  await expect(link(page, "Engineering")).toBeVisible();
+  await section(bob, "Engineering").locator(".tree-row", { hasText: "Runbook" }).dragTo(section(bob, "Team").locator(".tree-head"));
+  await expect(link(page, "Team")).toBeVisible();
+  await expect(link(page, "Engineering")).toHaveCount(0);
+  await bob.getByRole("button", { name: "Page options" }).click();
+  await bob.getByRole("menuitem", { name: "Move to…" }).click();
+  await expect(bob.getByRole("option", { name: /^Team/ })).toHaveCount(0);
+  await bob.getByRole("option", { name: /^Engineering/ }).click();
+  await expect(link(page, "Engineering")).toBeVisible();
+  await bob.screenshot({ path: "test-results/shots/sections-sidebar.png" });
+
+  // From the start page and from the settings.
+  await bob.goto("/");
+  await bob.getByRole("button", { name: "Import", exact: true }).click();
+  await bob.screenshot({ path: "test-results/shots/sections-home-import.png" });
+  const [chooser] = await Promise.all([bob.waitForEvent("filechooser"), bob.getByRole("menuitem", { name: "Team", exact: true }).click()]);
+  await chooser.setFiles({ name: "Holidays.md", mimeType: "text/markdown", buffer: Buffer.from("Take some.") });
+  await expect(section(page, "Team").getByRole("link", { name: "Holidays" })).toBeVisible();
+  await page.goto("/settings/import");
+  const target = page.getByRole("combobox", { name: "Import into the section" });
+  await expect(target.first().locator("option:checked")).toHaveText("Workspace");
+  await expect(target.last().locator("option:checked")).toHaveText("Private (only you)");
+  await target.first().selectOption({ label: "Private (only you)" });
+  await expect(page.getByRole("radio", { name: "Open them to the workspace" })).toHaveCount(0);
+  await target.first().selectOption({ label: "Engineering" });
+  await page.screenshot({ path: "test-results/shots/sections-import.png", fullPage: true });
+  await page.locator('input[type="file"]').setInputFiles("test/fixtures/outline-export.zip");
+  await expect(page.getByRole("heading", { name: "Imported 9 pages and 4 files" })).toBeVisible();
+  await expect(section(bob, "Engineering").getByRole("link", { name: "Handbook" })).toBeVisible();
+
+  // Deleting one keeps its pages.
+  await page.goto("/settings/workspace");
+  await page.getByRole("button", { name: "Delete Engineering" }).click();
+  await page.getByRole("combobox", { name: "Move its pages to" }).selectOption({ label: "Team" });
+  await page.screenshot({ path: "test-results/shots/sections-delete.png" });
+  await page.getByRole("button", { name: "Delete section" }).click();
+  await expect(section(bob, "Engineering")).toHaveCount(0);
+  await expect(link(bob, "Team")).toBeVisible();
+  await expect(section(bob, "Team").getByRole("link", { name: "Handbook" })).toBeVisible();
+});

@@ -11,6 +11,7 @@ export type LiveEvent =
   | { type: "comments"; id: string }
   | { type: "notifications" }
   | { type: "members" }
+  | { type: "sections" }
   | { type: "workspace" };
 
 export class Events {

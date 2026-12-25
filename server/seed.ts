@@ -20,7 +20,7 @@ Everything in Mindframe is a page. A page can hold text, files and other pages, 
 
 ## Who sees what
 
-Pages under **Workspace** are open to every member. Pages under **Private** are yours alone until you share them from the button at the top right. A page follows the one it sits in unless you give it its own rules.
+Pages under **Workspace** are open to every member, and so are those in the sections that administrators add. Pages under **Private** are yours alone until you share them from the button at the top right. A page follows the one it sits in unless you give it its own rules.
 
 <details>
 <summary>Markdown works too</summary>
@@ -31,9 +31,9 @@ Start a line with \`#\` for a heading, \`-\` for a list, \`[]\` for a to-do, \`>
 `;
 
 /** The pages a new workspace starts with. */
-export async function seedWorkspace(db: Db, admin: Actor): Promise<void> {
+export async function seedWorkspace(db: Db, admin: Actor, sectionId: string): Promise<void> {
   const welcome = fromMarkdown(WELCOME);
-  const page = await createPage(db, admin, { title: "Getting started", icon: "🧭", access: "workspace" });
+  const page = await createPage(db, admin, { title: "Getting started", icon: "🧭", access: "workspace", sectionId });
   const tasks = await createPage(db, admin, { title: "Tasks", icon: "✅", kind: "database", parentId: page.id });
 
   const [status, due, owner, area] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];

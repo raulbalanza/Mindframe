@@ -119,6 +119,14 @@ export const passwordResets = pgTable("password_resets", {
   expiresAt: time("expires_at").notNull(),
 });
 
+/** The groups of pages in the sidebar, all open to every member. Private pages are not in one of these. */
+export const sections = pgTable("sections", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  position: text("position").notNull(),
+  createdAt: createdAt(),
+});
+
 export const pages = pgTable(
   "pages",
   {
@@ -137,6 +145,8 @@ export const pages = pgTable(
     /** Property values, when the parent is a database. */
     properties: jsonb("properties").$type<Record<string, PropertyValue>>().notNull().default({}),
     access: text("access").$type<AccessMode>().notNull().default("inherit"),
+    /** Counts only at the top level, and while the page is open to the workspace. Without one it is in the first section. */
+    sectionId: uuid("section_id").references(() => sections.id, { onDelete: "set null" }),
     workspaceLevel: text("workspace_level").$type<Level>().notNull().default("full"),
     ownerId: uuid("owner_id").references(() => users.id, { onDelete: "set null" }),
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),

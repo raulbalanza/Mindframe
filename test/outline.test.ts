@@ -20,8 +20,8 @@ beforeAll(async () => {
 });
 afterAll(() => s.stop());
 
-const send = (who: Person, zip: Uint8Array, choice?: string) =>
-  who.request("POST", `/import/outline${choice ? `?private=${choice}` : ""}`, {
+const send = (who: Person, zip: Uint8Array, choice?: string, section?: string) =>
+  who.request("POST", `/import/outline?${new URLSearchParams({ ...(choice && { private: choice }), ...(section && { section }) })}`, {
     headers: { "content-type": "multipart/form-data; boundary=XX" },
     body: Buffer.concat([Buffer.from('--XX\r\nContent-Disposition: form-data; name="file"; filename="export.zip"\r\nContent-Type: application/zip\r\n\r\n'), zip, Buffer.from("\r\n--XX--\r\n")]),
   });
@@ -32,8 +32,8 @@ const finish = async () => {
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 };
-const bring = async (zip: Uint8Array, choice?: string) => {
-  const response = await send(ada, zip, choice);
+const bring = async (zip: Uint8Array, choice?: string, section?: string) => {
+  const response = await send(ada, zip, choice, section);
   expect([response.statusCode, response.body]).toEqual([202, "{}"]);
   const status = await finish();
   if (status.state !== "done") throw new Error(JSON.stringify(status));
@@ -238,6 +238,28 @@ describe("private collections", () => {
     expect(shelf.private).toBe(false);
     expect(await titles(bob)).toEqual(expect.arrayContaining(["Closed shelf", "Pay table"]));
     expect((await bob.api.pages.get.query({ id: shelf.id })).level).toBe("edit");
+  });
+
+  test("go to the chosen section, or stay out of sight in the private one", async () => {
+    const { id } = await ada.api.sections.create.mutate({ name: "From before" });
+    const placeOf = async (who: Person, page: string) => {
+      const found = (await who.api.pages.tree.query()).find((entry) => entry.id === page);
+      return found && (found.sectionId ?? found.section);
+    };
+    const named = (result: Awaited<ReturnType<typeof bring>>, title: string) => result.collections.find((entry) => entry.title === title)!.id;
+
+    const open = await bring(backup, "private", id);
+    expect([await placeOf(ada, named(open, "Open shelf")), await placeOf(bob, named(open, "Open shelf"))]).toEqual([id, id]);
+    expect([await placeOf(ada, named(open, "Closed shelf")), await placeOf(bob, named(open, "Closed shelf"))]).toEqual(["private", undefined]);
+    expect(await placeOf(bob, named(await bring(backup, "workspace", id), "Closed shelf"))).toBe(id);
+
+    const hidden = await bring(backup, "private", "private");
+    expect(hidden.collections.map((entry) => entry.private)).toEqual([true, true]);
+    expect([await placeOf(ada, named(hidden, "Open shelf")), await placeOf(bob, named(hidden, "Open shelf"))]).toEqual(["private", undefined]);
+
+    expect((await send(ada, backup, "workspace", "private")).statusCode).toBe(400);
+    const gone = await send(ada, backup, "private", crypto.randomUUID());
+    expect([gone.statusCode, gone.body]).toEqual([400, expect.stringContaining("no longer exists")]);
   });
 
   test("have no private place when private pages are turned off", async () => {

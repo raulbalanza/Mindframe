@@ -7,8 +7,8 @@ import { byPosition, keyBetween } from "../shared/order.ts";
 import { descendantIds, levelsFor, loadAncestry, requirePage, type Actor, type PageRow } from "./access.ts";
 import { databaseProperties, databaseViews, files, pageContent, pageGrants, pages, type Db } from "./db/index.ts";
 import { decodeDoc, writeInitial } from "./docs.ts";
-import { getWorkspace } from "./auth/accounts.ts";
 import { badRequest } from "./lib/errors.ts";
+import { findSection, requirePrivateSpace, type SectionWish } from "./sections.ts";
 
 /** Also those in the trash and the archive, so that no other page has taken their position when they return. */
 const siblingsOf = (parentId: string | null) => (parentId ? eq(pages.parentId, parentId) : isNull(pages.parentId));
@@ -26,27 +26,6 @@ export async function positionFor(db: Db, parentId: string | null, afterId?: str
   return keyBetween(siblings[index]?.position, siblings[index + 1]?.position);
 }
 
-const NO_PRIVATE_SPACE = "Private pages are turned off in this workspace.";
-
-export const hasPrivateSpace = async (db: Db): Promise<boolean> => (await getWorkspace(db))?.privateSpace ?? true;
-
-/** Where a new page at the top level goes. Without a wish that is the private space, if there is one. */
-export async function sectionFor(db: Db, actor: Actor, wish?: "workspace" | "private"): Promise<"workspace" | "private"> {
-  const allowed = await hasPrivateSpace(db);
-  if (wish === "private" && !allowed) throw badRequest(NO_PRIVATE_SPACE);
-  const section = wish ?? (allowed ? "private" : "workspace");
-  if (section === "workspace" && actor.role === "guest") {
-    throw badRequest(wish ? "Guests cannot add pages to the workspace." : "Open a page that was shared with you, and add your page there.");
-  }
-  return section;
-}
-
-/** Refuse to make a page private at the top level when there is no private space. One that is there already may stay. */
-export async function requirePrivateSpace(db: Db, page: Pick<PageRow, "parentId" | "access">): Promise<void> {
-  if (page.parentId === null && page.access === "private") return;
-  if (!(await hasPrivateSpace(db))) throw badRequest(NO_PRIVATE_SPACE);
-}
-
 export interface NewPage {
   id?: string;
   parentId?: string | null;
@@ -55,6 +34,8 @@ export interface NewPage {
   icon?: string | null;
   cover?: string | null;
   access?: AccessMode;
+  /** For pages at the top level that are open to the workspace. */
+  sectionId?: string | null;
   properties?: Record<string, PropertyValue>;
   body?: JsonNode;
   isTemplate?: boolean;
@@ -75,6 +56,7 @@ export async function createPage(db: Db, actor: Actor, input: NewPage): Promise<
       properties: input.properties ?? {},
       isTemplate: input.isTemplate ?? false,
       access: parentId ? "inherit" : (input.access ?? "private"),
+      sectionId: parentId ? null : input.sectionId,
       position: await positionFor(db, parentId, input.afterId),
       ownerId: actor.id,
       createdBy: actor.id,
@@ -132,7 +114,7 @@ export async function duplicatePage(
   db: Db,
   actor: Actor,
   source: PageRow,
-  target: { parentId: string | null; access?: AccessMode; isTemplate?: boolean; title?: string; afterId?: string | null },
+  target: { parentId: string | null; access?: AccessMode; sectionId?: string | null; isTemplate?: boolean; title?: string; afterId?: string | null },
 ): Promise<PageRow> {
   const below = await descendantIds(db, source.id);
   const levels = await levelsFor(db, actor, below);
@@ -178,6 +160,7 @@ export async function duplicatePage(
           properties: remap(page.properties),
           isTemplate: isRoot ? (target.isTemplate ?? false) : false,
           access: isRoot ? (target.parentId ? "inherit" : (target.access ?? "private")) : page.access === "private" ? "private" : "inherit",
+          sectionId: isRoot && !target.parentId ? target.sectionId : null,
           position: isRoot ? await positionFor(tx, target.parentId, target.afterId) : page.position,
           ownerId: actor.id,
           createdBy: actor.id,
@@ -209,7 +192,7 @@ export async function duplicatePage(
 export async function movePage(
   db: Db,
   actor: Actor,
-  input: { id: string; parentId: string | null; section?: "workspace" | "private"; afterId?: string | null },
+  input: { id: string; parentId: string | null; section?: SectionWish; afterId?: string | null },
 ): Promise<PageRow> {
   return db.transaction(async (tx) => {
     await lockTree(tx);
@@ -225,16 +208,23 @@ export async function movePage(
       parentId: input.parentId,
     };
     if (input.parentId) {
+      change.sectionId = null;
       // A page that was restricted on purpose stays restricted when it moves.
       if (changesPlace && !(page.parentId && page.access === "private")) change.access = "inherit";
     } else {
-      const access = input.section ?? (page.access === "workspace" ? "workspace" : "private");
+      const wish = input.section ?? (page.access === "workspace" ? "workspace" : "private");
+      const access = wish === "private" ? "private" : "workspace";
       if (access === "private") await requirePrivateSpace(tx, page);
       if (access !== page.access || changesPlace) {
         // This changes who can see the page, which is more than editing it.
         if (!atLeast(page.level, "full")) throw badRequest("You need full access to move this page there.");
-        if (access === "workspace" && actor.role === "guest") throw badRequest("Guests cannot add pages to the workspace.");
         Object.assign(change, await claim(tx, actor, page, access));
+      }
+      // Without a wish, a page that is in a section already stays there.
+      const stays = !changesPlace && access === page.access && !input.section;
+      if (access === "workspace" && !stays) {
+        if (actor.role === "guest") throw badRequest("Guests cannot add pages to the workspace.");
+        change.sectionId = await findSection(tx, wish);
       }
     }
     const [moved] = await tx.update(pages).set(change).where(eq(pages.id, input.id)).returning();

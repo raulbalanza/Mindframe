@@ -1,6 +1,7 @@
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import type { Role } from "../../shared/access.ts";
-import { identities, invites, pageGrants, sessions, users, workspace, type Db } from "../db/index.ts";
+import { keyBetween } from "../../shared/order.ts";
+import { identities, invites, pageGrants, sections, sessions, users, workspace, type Db } from "../db/index.ts";
 import type { Env } from "../env.ts";
 import { seedWorkspace } from "../seed.ts";
 
@@ -35,7 +36,8 @@ export async function createWorkspace(
         passwordHash: input.passwordHash,
       })
       .returning();
-    await seedWorkspace(tx, admin!);
+    const [section] = await tx.insert(sections).values({ name: "Workspace", position: keyBetween(null, null) }).returning();
+    await seedWorkspace(tx, admin!, section!.id);
     return admin!;
   });
 }

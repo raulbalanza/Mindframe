@@ -86,7 +86,8 @@ test("save a template, use it, and drag a block to a new place", async ({ page }
 
 test("import Markdown and CSV, then export", async ({ page }) => {
   await page.goto("/");
-  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "Import", exact: true }).click()]);
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("menuitem", { name: "Private", exact: true }).click()]);
   await chooser.setFiles([
     { name: "Recipe.md", mimeType: "text/markdown", buffer: Buffer.from("# Bread\n\n- [x] flour\n- [ ] salt\n\n| a | b |\n|---|---|\n| 1 | 2 |\n") },
     { name: "Stock.csv", mimeType: "text/csv", buffer: Buffer.from("Name,Amount\nFlour,3\nSalt,1\n") },

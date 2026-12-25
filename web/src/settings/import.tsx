@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useImport } from "../lib/actions.ts";
 import { api, errorText, queryClient, sendBackup } from "../lib/api.ts";
-import { usePrivateSpace } from "../lib/session.tsx";
+import { usePlaces, usePrivateSpace, useSections } from "../lib/session.tsx";
 import { PageIcon } from "../ui/kit.tsx";
 
 const number = (value: number) => value.toLocaleString();
@@ -12,26 +12,45 @@ const pagesText = (count: number) => (count === 1 ? "1 page" : `${number(count)}
 type Choice = "private" | "workspace" | "skip";
 const CHOICES: [Choice, string, string][] = [
   ["private", "Keep them private", "Only you can see them, until you share them."],
-  ["workspace", "Open them to the workspace", "Every member can read and edit them."],
+  ["workspace", "Open them to the workspace", "Every member can read and edit them, in the section chosen above."],
   ["skip", "Leave them out", "The result lists what was left out."],
 ];
 
+function SectionSelect({ value, disabled, onChange }: { value: string | undefined; disabled?: boolean; onChange: (id: string) => void }) {
+  const places = usePlaces();
+  return (
+    <label className="field">
+      <span>Import into the section</span>
+      <select className="input" value={value ?? ""} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
+        {places.map((place) => <option key={place.id} value={place.id}>{place.id === "private" ? "Private (only you)" : place.name}</option>)}
+      </select>
+    </label>
+  );
+}
+
 export function ImportFiles() {
   const importFiles = useImport();
-  const privateSpace = usePrivateSpace();
+  const places = usePlaces();
+  const [picked, setPicked] = useState<string | null>(null);
+  const section = (places.find((place) => place.id === picked) ?? places[0])?.id;
   return (
     <section>
       <h2>Import Markdown or CSV</h2>
-      <p>A Markdown file becomes a page, a CSV file becomes a database. You can choose several at once. They are added to {privateSpace ? "your private pages" : "the workspace"}.</p>
-      <button type="button" className="button" onClick={() => importFiles(null)}>Choose files</button>
+      <p>A Markdown file becomes a page, a CSV file becomes a database. You can choose several at once.</p>
+      <SectionSelect value={section} onChange={setPicked} />
+      <button type="button" className="button" disabled={!section} onClick={() => section && importFiles({ section })}>Choose files</button>
     </section>
   );
 }
 
 export function ImportFromOutline() {
   const privateSpace = usePrivateSpace();
+  const sections = useSections();
+  const [target, setTarget] = useState<string | null>(null);
+  const section = target === "private" && privateSpace ? target : (sections.find(({ id }) => id === target) ?? sections[0])?.id;
   const [picked, setPicked] = useState<Choice | null>(null);
-  const choices = CHOICES.filter(([choice]) => privateSpace || choice !== "private");
+  // In the private section nothing can be open to the workspace.
+  const choices = CHOICES.filter(([choice]) => (choice === "private" ? privateSpace : choice !== "workspace" || section !== "private"));
   // The one that shows nothing to anybody new.
   const choice = choices.find(([entry]) => entry === picked)?.[0] ?? choices.find(([entry]) => entry !== "workspace")![0];
   const [sent, setSent] = useState(0);
@@ -40,7 +59,7 @@ export function ImportFromOutline() {
   const upload = useMutation({
     mutationFn: (file: File) => {
       setSent(0);
-      return sendBackup(file, choice, setSent);
+      return sendBackup(file, { private: choice, section: section ?? "workspace" }, setSent);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: options.queryKey }),
     meta: { quiet: true },
@@ -77,6 +96,8 @@ export function ImportFromOutline() {
           <li>In Outline, open <b>Settings, Export</b> and export the workspace as <b>JSON</b>. Include attachments, and private collections if you want them.</li>
           <li>Choose the zip file you get, without unpacking it.</li>
         </ol>
+        <SectionSelect value={section} disabled={!!step} onChange={setTarget} />
+        {section === "private" && <p className="hint">Only you can see the imported pages, until you share them or move them to another section.</p>}
         <fieldset className="choices" disabled={!!step}>
           <legend>Private collections</legend>
           <p className="hint">In Outline, these have “No access” as their default. The export does not say who was invited to them.</p>

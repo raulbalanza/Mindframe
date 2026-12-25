@@ -9,16 +9,16 @@ import { byPosition } from "../../../shared/order.ts";
 import { useArchivePage, useCreatePage, useDuplicatePage, useImport, useSetFavorite, useTrashPage } from "../lib/actions.ts";
 import { api, client, queryClient, type Outputs, type TreePage } from "../lib/api.ts";
 import { modifier, titleOf } from "../lib/format.ts";
-import { useCanAddPages, useMe, usePrivateSpace } from "../lib/session.tsx";
+import { useCanAddPages, useMe, usePrivateSpace, useSections } from "../lib/session.tsx";
 import { applyTheme, expandedPages, sidebarOpen, stored, theme, type Theme } from "../lib/store.ts";
 import { Avatar, IconButton, Logo, Menu, MenuItem, MenuLine, MenuTitle, PageIcon, Popover } from "../ui/kit.tsx";
 import { InboxPanel } from "./inbox.tsx";
 
 const foldedSections = stored<Record<string, boolean>>("sections", {});
-type Section = "workspace" | "private" | "shared" | "favorites";
+/** The id of a section that is open to all members, or one of the lists that every person has. */
+type Section = "private" | "shared" | "favorites" | (string & {});
 
 export function Sidebar({ status, onSearch }: { status: Outputs["auth"]["status"]; onSearch: () => void }) {
-  const me = useMe();
   const { data: tree } = useQuery(api.pages.tree.queryOptions());
   const { data: favorites } = useQuery(api.pages.favorites.queryOptions());
   const { data: unread } = useQuery(api.notifications.unread.queryOptions());
@@ -28,14 +28,15 @@ export function Sidebar({ status, onSearch }: { status: Outputs["auth"]["status"
   const children = useMemo(() => {
     const map = new Map<string, TreePage[]>();
     for (const page of tree ?? []) {
-      const key = page.parentId ?? `section:${page.section}`;
+      const key = page.parentId ?? `section:${page.sectionId ?? page.section}`;
       map.set(key, [...(map.get(key) ?? []), page]);
     }
     for (const list of map.values()) list.sort(byPosition);
     return map;
   }, [tree]);
-  const newPage = (section?: "workspace" | "private") => create.mutate({ section });
+  const newPage = (section?: Section) => create.mutate({ section });
   const privateSpace = usePrivateSpace();
+  const sections = useSections();
   const canAdd = useCanAddPages();
   const ownPages = children.get("section:private");
 
@@ -60,12 +61,12 @@ export function Sidebar({ status, onSearch }: { status: Outputs["auth"]["status"
             {favorites.map((page) => <FavoriteRow key={page.id} page={page} all={status.workspace?.favoriteSubpages === false ? null : children} />)}
           </TreeSection>
         )}
-        {me.role !== "guest" && (
-          <TreeSection name="Workspace" id="workspace" onAdd={() => newPage("workspace")} drop="workspace">
-            <Branch pages={children.get("section:workspace")} all={children} depth={0} section="workspace" />
-            {tree && !children.get("section:workspace") && <p className="tree-empty">Pages here are open to everyone.</p>}
+        {sections.map(({ id, name }) => (
+          <TreeSection key={id} name={name} id={id} onAdd={() => newPage(id)} drop={id}>
+            <Branch pages={children.get(`section:${id}`)} all={children} depth={0} section={id} />
+            {tree && !children.get(`section:${id}`) && <p className="tree-empty">Pages here are open to everyone.</p>}
           </TreeSection>
-        )}
+        ))}
         {children.get("section:shared") && (
           <TreeSection name="Shared with me" id="shared">
             <Branch pages={children.get("section:shared")} all={children} depth={0} section="shared" />
@@ -177,7 +178,7 @@ function ProfileMenu() {
   );
 }
 
-function TreeSection({ name, id, onAdd, drop, children }: { name: string; id: string; onAdd?: () => void; drop?: "workspace" | "private"; children: ReactNode }) {
+function TreeSection({ name, id, onAdd, drop, children }: { name: string; id: string; onAdd?: () => void; drop?: Section; children: ReactNode }) {
   const folded = foldedSections.use()[id];
   const [over, setOver] = useState(false);
   const move = useMovePage();
@@ -332,7 +333,7 @@ function PageActions({ page }: { page: TreePage }) {
         <>
           <MenuItem icon={<FileText size={16} />} onSelect={() => create.mutate({ parentId: page.id, addToParent: true })}>New page inside</MenuItem>
           <MenuItem icon={<Database size={16} />} onSelect={() => create.mutate({ parentId: page.id, kind: "database", addToParent: true })}>New database inside</MenuItem>
-          <MenuItem icon={<FileUp size={16} />} onSelect={() => importFiles(page.id)}>Import into this page</MenuItem>
+          <MenuItem icon={<FileUp size={16} />} onSelect={() => importFiles({ parentId: page.id })}>Import into this page</MenuItem>
           <MenuLine />
         </>
       )}

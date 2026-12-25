@@ -23,6 +23,18 @@ export function useCanAddPages(): boolean {
   return usePrivateSpace() || role !== "guest";
 }
 
+/** The sections that are open to all members, in the order of the sidebar. Guests have none. */
+export function useSections() {
+  const { data } = useQuery(api.sections.list.queryOptions());
+  return data ?? [];
+}
+
+/** Where this person can put things at the top level. The first one is where new pages go by themselves. */
+export function usePlaces(): { id: string; name: string }[] {
+  const sections = useSections();
+  return [...(usePrivateSpace() ? [{ id: "private", name: "Private" }] : []), ...sections];
+}
+
 export function useMembers() {
   const signedIn = use(SessionContext) !== null;
   const { data } = useQuery({ ...api.members.list.queryOptions(), enabled: signedIn });

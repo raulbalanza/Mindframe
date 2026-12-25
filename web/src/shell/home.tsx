@@ -1,13 +1,13 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Database, FileText, FileUp, LayoutTemplate, PanelLeft } from "lucide-react";
+import { Database, FileText, FileUp, Folder, LayoutTemplate, Lock, PanelLeft } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { useCreatePage, useImport } from "../lib/actions.ts";
 import { api, queryClient, type Outputs } from "../lib/api.ts";
 import { timeAgo, titleOf } from "../lib/format.ts";
-import { useCanAddPages, useMe, useMembers } from "../lib/session.tsx";
+import { useCanAddPages, useMe, useMembers, usePlaces } from "../lib/session.tsx";
 import { sidebarOpen } from "../lib/store.ts";
-import { Confirm, IconButton, PageIcon } from "../ui/kit.tsx";
+import { Confirm, IconButton, Menu, MenuItem, MenuTitle, PageIcon } from "../ui/kit.tsx";
 import { toast } from "../ui/toast.tsx";
 
 export function Screen({ title, children }: { title: string; children: ReactNode }) {
@@ -31,6 +31,7 @@ export function Home() {
   const create = useCreatePage();
   const importFiles = useImport();
   const canAdd = useCanAddPages();
+  const places = usePlaces();
   const { data: recent } = useQuery({ ...api.pages.recent.queryOptions(), staleTime: 0 });
   return (
     <Screen title="Home">
@@ -40,7 +41,12 @@ export function Home() {
           <button type="button" className="button primary" onClick={() => create.mutate({})}><FileText size={16} />New page</button>
           <button type="button" className="button" onClick={() => create.mutate({ kind: "database" })}><Database size={16} />New database</button>
           <Link className="button" to="/templates"><LayoutTemplate size={16} />Use a template</Link>
-          <button type="button" className="button" onClick={() => importFiles(null)}><FileUp size={16} />Import</button>
+          <Menu trigger={<button type="button" className="button"><FileUp size={16} />Import</button>}>
+            <MenuTitle>Import Markdown or CSV into</MenuTitle>
+            {places.map((place) => (
+              <MenuItem key={place.id} icon={place.id === "private" ? <Lock size={16} /> : <Folder size={16} />} onSelect={() => importFiles({ section: place.id })}>{place.name}</MenuItem>
+            ))}
+          </Menu>
         </div>}
         <h2>Recently opened</h2>
         {recent?.length === 0 && <p className="hint">Open a page from the sidebar and it will be listed here next time.</p>}

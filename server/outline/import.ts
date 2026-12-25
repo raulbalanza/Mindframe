@@ -10,6 +10,7 @@ import { files, pageContent, pageLinks, pages, users, type Db } from "../db/inde
 import { encodeDoc } from "../docs.ts";
 import { removeFiles } from "../lib/storage.ts";
 import { lockTree, positionFor } from "../pages.ts";
+import { loadSections } from "../sections.ts";
 import type { Backup, BackupCollection, BackupDocument } from "./backup.ts";
 import { convertDocument, type Lost } from "./convert.ts";
 import { pageIcon } from "./icons.ts";
@@ -24,6 +25,11 @@ export interface ImportResult {
 /** What happens to private collections: kept for the person who imports, opened to the workspace, or left out. */
 export const PRIVATE_CHOICES = ["private", "workspace", "skip"] as const;
 export type PrivateChoice = (typeof PRIVATE_CHOICES)[number];
+export interface ImportChoices {
+  private: PrivateChoice;
+  /** The section for the collections. In the private section, all of them are for the person who imports only. */
+  place: { access: "workspace" | "private"; sectionId: string | null };
+}
 export type Progress = (phase: "pages" | "files" | "saving", done: number, total: number) => void;
 
 interface Plan {
@@ -33,6 +39,7 @@ interface Plan {
   icon: string | null;
   body: JsonNode;
   access: AccessMode;
+  sectionId: string | null;
   workspaceLevel: Level;
   fullWidth: boolean;
   createdBy: string | null;
@@ -84,7 +91,7 @@ function* inOrder({ collection, documents }: BackupCollection): Generator<{ docu
 }
 
 /** Add everything in a backup to the workspace, or nothing when something goes wrong. */
-export async function importBackup(app: Pick<App, "db" | "storage">, actor: Actor, backup: Backup, choice: PrivateChoice, progress: Progress = () => {}): Promise<ImportResult> {
+export async function importBackup(app: Pick<App, "db" | "storage">, actor: Actor, backup: Backup, { private: choice, place }: ImportChoices, progress: Progress = () => {}): Promise<ImportResult> {
   const { db, storage } = app;
   const isSkipped = ({ collection }: BackupCollection) => choice === "skip" && !collection.permission;
   const collections = backup.collections.filter((entry) => !isSkipped(entry));
@@ -177,7 +184,8 @@ export async function importBackup(app: Pick<App, "db" | "storage">, actor: Acto
       icon: pageIcon(collection.icon),
       body: intro,
       // Without a permission only invited people could open the collection. Who that was is not in the backup.
-      access: collection.permission || choice === "workspace" ? "workspace" : "private",
+      access: place.access === "workspace" && (collection.permission || choice === "workspace") ? "workspace" : "private",
+      sectionId: null,
       workspaceLevel: LEVELS[collection.permission ?? ""] ?? "edit",
       fullWidth: false,
       createdBy: actor.id,
@@ -185,6 +193,7 @@ export async function importBackup(app: Pick<App, "db" | "storage">, actor: Acto
       updatedAt: collection.updatedAt ?? now,
       position: "",
     };
+    if (root.access === "workspace") root.sectionId = place.sectionId;
     plans.push(root);
     const before = plans.length;
     for (const { document, parentId } of inOrder(entry)) {
@@ -202,6 +211,7 @@ export async function importBackup(app: Pick<App, "db" | "storage">, actor: Acto
         icon: pageIcon(document.icon || document.emoji),
         body: convert(page.id, page.title, document.data ?? EMPTY_DOC),
         access: "inherit",
+        sectionId: null,
         workspaceLevel: "full",
         fullWidth: document.fullWidth ?? false,
         createdBy,
@@ -274,8 +284,10 @@ async function save(
 ): Promise<void> {
   await lockTree(tx);
   let position = await positionFor(tx, null);
+  // Somebody may have deleted the chosen section during the import. Then they go to the first one.
+  const open = new Set((await loadSections(tx)).map((section) => section.id));
   const inserts = plans.map(({ body: _body, ...plan }) => {
-    const row = { ...plan, ownerId: actor.id, updatedBy: null };
+    const row = { ...plan, ownerId: actor.id, updatedBy: null, sectionId: plan.sectionId && open.has(plan.sectionId) ? plan.sectionId : null };
     if (!plan.parentId) {
       row.position = position;
       position = keyBetween(position, null);
