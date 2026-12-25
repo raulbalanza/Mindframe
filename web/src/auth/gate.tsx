@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
 import { api, errorText, queryClient, type Outputs } from "../lib/api.ts";
+import { Logo } from "../ui/kit.tsx";
 
 type Status = Outputs["auth"]["status"];
 const refresh = () => queryClient.invalidateQueries({ queryKey: api.auth.status.queryKey() });
@@ -11,6 +12,7 @@ function Frame({ title, intro, error, children }: { title: string; intro?: React
   return (
     <div className="gate">
       <main className="frame">
+        <div className="brand"><Logo size={30} />Mindframe</div>
         <h1>{title}</h1>
         {intro && <p>{intro}</p>}
         {error && (

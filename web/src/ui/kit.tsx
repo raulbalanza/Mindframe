@@ -7,13 +7,21 @@ import { dayKey } from "../../../shared/database.ts";
 import type { Member } from "../lib/api.ts";
 import { parseDay } from "../lib/format.ts";
 
+/** The corner of a frame, and a thought in it. The same shape is in `web/public/icon.svg`. */
 export function Logo({ size = 22 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
-      <path d="M4 18V4h14M28 14v14H14" fill="none" stroke="var(--pine)" strokeWidth="4" />
-      <rect x="11.5" y="11.5" width="9" height="9" fill="var(--ochre)" />
+      <path d="M6.5 28V11.5a5 5 0 0 1 5-5H28" fill="none" stroke="var(--pine)" strokeWidth="4.5" />
+      <circle cx="22" cy="22" r="4.5" fill="var(--ochre)" />
     </svg>
   );
+}
+
+/** The picture or emoji an administrator chose, or else the logo. */
+export function WorkspaceIcon({ workspace, size = 22 }: { workspace: { icon: string | null; iconFileId: string | null } | null | undefined; size?: number }) {
+  if (workspace?.iconFileId) return <img className="workspace-icon" width={size} height={size} src={`/files/${workspace.iconFileId}`} alt="" />;
+  if (workspace?.icon) return <span className="workspace-icon" style={{ width: size, height: size, fontSize: Math.round(size * 0.82) }}>{workspace.icon}</span>;
+  return <Logo size={size} />;
 }
 
 export function Hint({ label, keys, children, side = "bottom" }: { label: string; keys?: string; children: ReactNode; side?: "bottom" | "top" | "right" }) {

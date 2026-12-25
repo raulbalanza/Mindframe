@@ -13,7 +13,7 @@
 .sidebar { display: flex; flex-direction: column; min-height: 0; padding: 8px 10px 8px 8px; gap: 2px; min-width: 0; }
 .workspace-button, .profile-button { display: flex; align-items: center; gap: 9px; padding: 6px 8px; border-radius: 5px; flex: 1; min-width: 0; font: 600 15px var(--display); }
 .profile-button { flex: none; width: 100%; margin-top: 6px; font: 550 14px var(--text); }
-.workspace-button > span, .profile-button > span:not(.avatar) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-button > span:not(.workspace-icon), .profile-button > span:not(.avatar) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 button.workspace-button:hover, .workspace-button[data-state="open"], .profile-button:hover, .profile-button[data-state="open"] { background: var(--mat-hover); }
 .workspace-button.active, .profile-button.active { background: var(--mat-active); }
 .workspace-button > svg:last-child, .profile-button > svg { margin-left: auto; flex: none; color: var(--ink-3); }
@@ -131,6 +131,8 @@ button.twist:hover { background: var(--mat-active); }
 .frame::before, .frame::after { content: ""; position: absolute; width: 56px; height: 56px; border: 5px solid var(--pine); pointer-events: none; }
 .frame::before { top: -27px; left: -27px; border-right: 0; border-bottom: 0; }
 .frame::after { bottom: -27px; right: -27px; border-left: 0; border-top: 0; }
+.brand { display: flex; align-items: center; gap: 10px; margin-bottom: 26px; font: 600 19px var(--display); letter-spacing: -0.01em; }
+.brand svg { margin-left: -4px; }
 .frame h1 { font-size: 30px; letter-spacing: -0.02em; margin-bottom: 8px; }
 .frame > p { color: var(--ink-2); margin-bottom: 22px; }
 .frame form { display: grid; gap: 14px; }

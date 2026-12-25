@@ -36,6 +36,7 @@ export default function PublicPage() {
   if (error) {
     return (
       <div className="gate"><div className="frame">
+        <div className="brand"><Logo size={30} />Mindframe</div>
         <h1>Nothing to see here</h1>
         <p>This page is not public any more, or the link is not complete. Ask the person who sent it for a new one.</p>
         <Link className="button" to="/">Go to sign-in</Link>

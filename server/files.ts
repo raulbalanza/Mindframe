@@ -26,10 +26,12 @@ export function registerFiles(server: FastifyInstance, app: App): void {
     const part = await request.file();
     if (!part) return reply.code(400).send({ message: "Choose a file to upload." });
     const tooLarge = () => reply.code(413).send({ message: `Files can be up to ${env.MAX_UPLOAD_MB} MB.` });
-    // Files outside a page are visible to everyone who can sign in: avatars only.
-    if (!pageId && !/^image\/(png|jpeg|gif|webp|avif)$/.test(part.mimetype)) {
+    // Files outside a page are visible to everyone who can sign in: avatars and the icon of the workspace only.
+    // Logos are often SVG files, but only administrators need those.
+    const admin = session.user.role === "admin";
+    if (!pageId && !/^image\/(png|jpeg|gif|webp|avif)$/.test(part.mimetype) && !(admin && part.mimetype === "image/svg+xml")) {
       part.file.resume();
-      return reply.code(400).send({ message: "Choose a PNG, JPEG, GIF, WebP or AVIF image." });
+      return reply.code(400).send({ message: `Choose a PNG, JPEG, GIF, WebP${admin ? ", AVIF or SVG" : " or AVIF"} image.` });
     }
     let saved: { key: string; size: number };
     try {

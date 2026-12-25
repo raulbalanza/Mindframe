@@ -29,7 +29,9 @@ export const workspace = pgTable(
   {
     id: integer("id").primaryKey().default(1),
     name: text("name").notNull(),
+    /** An emoji. Instead of it, there can be a picture. */
     icon: text("icon"),
+    iconFileId: uuid("icon_file_id"),
     openSignup: boolean("open_signup").notNull().default(false),
     /** Whether people can keep pages of their own at the top level. Existing ones stay when this is turned off. */
     privateSpace: boolean("private_space").notNull().default(true),
@@ -355,7 +357,7 @@ export const files = pgTable(
   "files",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    /** Null for avatars and other files every member may see. */
+    /** Null for avatars, the icon of the workspace and other files every member may see. */
     pageId: uuid("page_id").references(() => pages.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     mime: text("mime").notNull(),

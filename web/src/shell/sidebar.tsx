@@ -11,7 +11,7 @@ import { api, client, queryClient, type Outputs, type TreePage } from "../lib/ap
 import { modifier, titleOf } from "../lib/format.ts";
 import { useCanAddPages, useMe, usePrivateSpace, useSections } from "../lib/session.tsx";
 import { applyTheme, expandedPages, sidebarOpen, stored, theme, type Theme } from "../lib/store.ts";
-import { Avatar, IconButton, Logo, Menu, MenuItem, MenuLine, MenuTitle, PageIcon, Popover } from "../ui/kit.tsx";
+import { Avatar, IconButton, Menu, MenuItem, MenuLine, MenuTitle, PageIcon, Popover, WorkspaceIcon } from "../ui/kit.tsx";
 import { InboxPanel } from "./inbox.tsx";
 
 const foldedSections = stored<Record<string, boolean>>("sections", {});
@@ -96,7 +96,7 @@ function WorkspaceMenu({ status }: { status: Outputs["auth"]["status"] }) {
   const tab = useMatch("/settings/:tab")?.params.tab;
   const name = (
     <>
-      {status.workspace?.icon ? <span style={{ fontSize: 18, overflow: "visible" }}>{status.workspace.icon}</span> : <Logo />}
+      <WorkspaceIcon workspace={status.workspace} />
       <span>{status.workspace?.name}</span>
     </>
   );

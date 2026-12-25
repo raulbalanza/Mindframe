@@ -31,6 +31,32 @@ const upload = (who: { request: Person["request"] }, name: string, type: string,
     body: `--XX\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: ${type}\r\n\r\n${content}\r\n--XX--\r\n`,
   });
 
+test("the workspace can have an uploaded picture as its icon", async () => {
+  const icon = async () => {
+    const { workspace } = await bob.api.auth.status.query();
+    return [workspace!.icon, workspace!.iconFileId];
+  };
+  const { id } = (await upload(ada, "logo.svg", "image/svg+xml", "<svg/>")).json() as { id: string };
+  await ada.api.members.updateWorkspace.mutate({ icon: "🌲" });
+  await ada.api.members.updateWorkspace.mutate({ iconFileId: id });
+  expect(await icon()).toEqual([null, id]);
+  expect((await bob.request("GET", `/files/${id}`)).headers["content-security-policy"]).toContain("sandbox");
+  // Other settings leave it alone.
+  await ada.api.members.updateWorkspace.mutate({ name: "Test" });
+  expect(await icon()).toEqual([null, id]);
+
+  const page = await ada.api.pages.create.mutate({ title: "Secret logo" });
+  const hidden = (await upload(ada, "a.png", "image/png", "x", `?pageId=${page.id}`)).json() as { id: string };
+  await expect(ada.api.members.updateWorkspace.mutate({ iconFileId: hidden.id })).rejects.toThrow("Upload it again");
+  await expect(bob.api.members.updateWorkspace.mutate({ iconFileId: id })).rejects.toThrow("administrators");
+
+  await ada.api.members.updateWorkspace.mutate({ icon: "🌲" });
+  expect(await icon()).toEqual(["🌲", null]);
+  await ada.api.members.updateWorkspace.mutate({ iconFileId: id });
+  await ada.api.members.updateWorkspace.mutate({ icon: null });
+  expect(await icon()).toEqual([null, null]);
+});
+
 test("a new workspace has a starting page with a database in it", async () => {
   const tree = await ada.api.pages.tree.query();
   const start = tree.find((page) => page.title === "Getting started")!;
@@ -254,7 +280,7 @@ describe("files, import and export", () => {
     expect(page.headers["content-disposition"]).toContain("attachment");
     const part = await ada.request("GET", `/files/${html.id}`, { headers: { range: "bytes=0-6" } });
     expect([part.statusCode, part.body]).toEqual([206, "<script"]);
-    expect((await upload(ada, "x.svg", "image/svg+xml", "<svg/>")).statusCode).toBe(400);
+    expect((await upload(bob, "x.svg", "image/svg+xml", "<svg/>")).statusCode).toBe(400);
   });
 
   test("Markdown and CSV come in, and go out as a zip", async () => {

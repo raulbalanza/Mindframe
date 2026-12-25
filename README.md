@@ -1,3 +1,5 @@
+<img src="logo.png" width="88" alt="">
+
 # Mindframe
 
 A self-hosted workspace for documents, wikis and databases. One deployment is one workspace.
@@ -10,6 +12,7 @@ A self-hosted workspace for documents, wikis and databases. One deployment is on
 - **Drawings:** type `/drawing` to draw with [Excalidraw](https://excalidraw.com) on the whole screen. **Done** saves the drawing, and the page shows it as a picture that only **Edit drawing** opens for changes. If two people change the same drawing at once, both versions are kept.
 - **Together:** live editing with cursors, comments on selected text, mentions, an inbox and version history.
 - **Sharing:** pages are open to the workspace, private, shared with chosen people or guests, or public through a link.
+- **Your look:** give the workspace its own name and icon, an uploaded image or an emoji, in **Workspace settings**.
 - **Your data:** import Markdown and CSV, export any page with everything below it as a zip.
 - **Sign-in** with accounts kept in Mindframe, with OpenID Connect (such as Keycloak), or both.
 

@@ -6,7 +6,7 @@ import { api, errorText, queryClient, uploadFile, type Outputs } from "../lib/ap
 import { timeAgo } from "../lib/format.ts";
 import { useMe, useMembers } from "../lib/session.tsx";
 import { applyTheme, theme, type Theme } from "../lib/store.ts";
-import { Avatar, CommitInput, copyText, Dialog, EmojiPicker, Logo, Popover, Switch } from "../ui/kit.tsx";
+import { Avatar, CommitInput, copyText, Dialog, EmojiPicker, Popover, Switch, WorkspaceIcon } from "../ui/kit.tsx";
 import { toast } from "../ui/toast.tsx";
 import { Screen } from "../shell/home.tsx";
 import { ImportFiles, ImportFromOutline } from "./import.tsx";
@@ -14,6 +14,7 @@ import { Sections } from "./sections.tsx";
 
 type Status = Outputs["auth"]["status"];
 const ROLE_LABELS: Record<Role, string> = { admin: "Administrator", member: "Member", guest: "Guest" };
+const ICON_TYPES = "image/png,image/jpeg,image/gif,image/webp,image/avif,image/svg+xml";
 const refreshStatus = () => queryClient.invalidateQueries({ queryKey: api.auth.status.queryKey() });
 
 /** Two screens: the account of the person, and the workspace for administrators. */
@@ -226,6 +227,11 @@ function Members({ status }: { status: Status }) {
 function Workspace({ status }: { status: Status }) {
   const update = useMutation(api.members.updateWorkspace.mutationOptions({ onSuccess: refreshStatus }));
   const [picking, setPicking] = useState(false);
+  const upload = useMutation({
+    mutationFn: async (file: File) => update.mutateAsync({ iconFileId: (await uploadFile(file)).id }),
+    onError: (error) => toast(errorText(error), { bad: true }),
+    meta: { quiet: true },
+  });
   const { workspace } = status;
   if (!workspace) return null;
   return (
@@ -233,11 +239,15 @@ function Workspace({ status }: { status: Status }) {
       <section>
         <h2>Name and icon</h2>
         <div className="setting" style={{ justifyContent: "start" }}>
-          <Popover className="" open={picking} onOpenChange={setPicking} trigger={<button type="button" className="big-icon" style={{ fontSize: 34, margin: 0 }} aria-label="Change icon">{workspace.icon ?? <Logo size={34} />}</button>}>
-            <EmojiPicker onPick={(icon) => { update.mutate({ icon }); setPicking(false); }} onRemove={workspace.icon ? () => { update.mutate({ icon: null }); setPicking(false); } : undefined} />
+          <Popover className="" open={picking} onOpenChange={setPicking} trigger={<button type="button" className="big-icon" style={{ display: "flex", margin: 0, padding: 4 }} aria-label="Change icon" disabled={upload.isPending}><WorkspaceIcon workspace={workspace} size={40} /></button>}>
+            <div className="icon-upload">
+              <label className="button">Upload image<input type="file" className="sr-only" accept={ICON_TYPES} onChange={(event) => { const file = event.target.files?.[0]; if (file) upload.mutate(file); setPicking(false); }} /></label>
+            </div>
+            <EmojiPicker onPick={(icon) => { update.mutate({ icon }); setPicking(false); }} onRemove={workspace.icon || workspace.iconFileId ? () => { update.mutate({ icon: null }); setPicking(false); } : undefined} />
           </Popover>
           <div><CommitInput aria-label="Workspace name" style={{ maxWidth: 320 }} value={workspace.name} maxLength={100} onCommit={(name) => name.trim() && update.mutate({ name })} /></div>
         </div>
+        <p className="hint" role="status">{upload.isPending ? "Uploading the image…" : "Select the icon to upload an image or choose an emoji. Square images fit best."}</p>
       </section>
       <Sections privateSpace={workspace.privateSpace} onPrivateSpace={(privateSpace) => update.mutate({ privateSpace })} />
       <section>

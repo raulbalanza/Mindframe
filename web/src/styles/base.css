@@ -99,6 +99,9 @@ select.input.bare:hover:not(:disabled) { background-color: var(--hover); }
 .avatar { display: inline-grid; place-items: center; flex: none; border-radius: 50%; overflow: hidden; font-weight: 600; line-height: 1; object-fit: cover; }
 .avatar.away { opacity: 0.5; }
 .avatars { display: flex; }
+.workspace-icon { flex: none; line-height: 1; }
+span.workspace-icon { display: grid; place-items: center; }
+img.workspace-icon { object-fit: contain; border-radius: 4px; }
 .avatars .avatar { box-shadow: 0 0 0 2px var(--paper); }
 .avatars .avatar + .avatar { margin-left: -6px; }
 
@@ -112,6 +115,8 @@ select.input.bare:hover:not(:disabled) { background-color: var(--hover); }
 .tag.status[data-group="todo"]::before { background: none; box-shadow: inset 0 0 0 1.5px currentColor; }
 .tag.status[data-group="active"]::before { background: linear-gradient(90deg, currentColor 50%, transparent 50%); box-shadow: inset 0 0 0 1.5px currentColor; }
 
+.icon-upload { display: flex; gap: 6px; padding: 10px 10px 0; }
+.icon-upload .button { flex: 1; }
 .emoji-picker { width: 324px; display: grid; gap: 8px; padding: 10px; }
 .emoji-picker .grid { height: 250px; overflow: auto; }
 .emoji-picker h4 { margin: 8px 0 4px; font-weight: 500; font-size: 12.5px; color: var(--ink-2); }

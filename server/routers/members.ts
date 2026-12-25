@@ -1,9 +1,9 @@
-import { asc, desc, eq, gt } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { LEVELS, ROLES, type Level, type Role } from "../../shared/access.ts";
 import { requirePage } from "../access.ts";
 import { countActiveAdmins, getWorkspace, type UserRow } from "../auth/accounts.ts";
-import { invites, passwordResets, sessions, users, workspace } from "../db/index.ts";
+import { files, invites, passwordResets, sessions, users, workspace } from "../db/index.ts";
 import { badRequest, notFound } from "../lib/errors.ts";
 import { hashToken, randomToken } from "../lib/crypto.ts";
 import { adminOnly, authed, memberOnly, router, type Context } from "../trpc.ts";
@@ -116,9 +116,16 @@ export const membersRouter = router({
   }),
 
   updateWorkspace: adminOnly
-    .input(z.object({ name: z.string().trim().min(1).max(100).optional(), icon: z.string().max(16).nullable().optional(), openSignup: z.boolean().optional(), privateSpace: z.boolean().optional(), favoriteSubpages: z.boolean().optional(), archiveHierarchy: z.boolean().optional() }))
+    .input(z.object({ name: z.string().trim().min(1).max(100).optional(), icon: z.string().max(16).nullable().optional(), iconFileId: z.uuid().optional(), openSignup: z.boolean().optional(), privateSpace: z.boolean().optional(), favoriteSubpages: z.boolean().optional(), archiveHierarchy: z.boolean().optional() }))
     .mutation(async ({ ctx, input }) => {
-      if (Object.keys(input).length) await ctx.db.update(workspace).set(input);
+      if (input.iconFileId) {
+        // Not one from a page: people who cannot open that page would not see the icon.
+        const [file] = await ctx.db.select().from(files).where(and(eq(files.id, input.iconFileId), isNull(files.pageId)));
+        if (!file) throw badRequest("This picture is not there any more. Upload it again.");
+      }
+      // A picture replaces the emoji, and the other way round. Without both, it is the logo.
+      const icon = input.iconFileId ? { icon: null } : input.icon !== undefined ? { iconFileId: null } : {};
+      if (Object.keys(input).length) await ctx.db.update(workspace).set({ ...input, ...icon });
       ctx.events.broadcast({ type: "workspace" });
     }),
 });

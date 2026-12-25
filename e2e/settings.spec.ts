@@ -221,3 +221,37 @@ test("divide the sidebar into sections, and import into one", async ({ page, bro
   await expect(link(bob, "Team")).toBeVisible();
   await expect(section(bob, "Team").getByRole("link", { name: "Handbook" })).toBeVisible();
 });
+
+test("use a picture as the icon of the workspace", async ({ page, browser }) => {
+  const bob = await join(page, browser, "Ikona");
+  const icon = (who: typeof page) => who.locator(".workspace-button .workspace-icon");
+  const change = page.getByRole("button", { name: "Change icon" });
+  await page.goto("/settings/workspace");
+  for (const file of ["logo.png", "web/public/icon.svg"]) {
+    const before = await icon(bob).getAttribute("src", { timeout: 200 }).catch(() => null);
+    await change.click();
+    await expect(page.locator(".emoji-picker .set button").first()).toBeVisible();
+    if (!before) await page.screenshot({ path: "test-results/shots/icon-picker.png" });
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByText("Upload image", { exact: true }).click()]);
+    await chooser.setFiles(file);
+    // Everybody gets it at once, and it really loads.
+    await expect(icon(bob)).toHaveAttribute("src", /\/files\//);
+    if (before) await expect(icon(bob)).not.toHaveAttribute("src", before);
+    for (const who of [page, bob]) await expect.poll(() => icon(who).evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+    await expect(page.getByPlaceholder("Search emoji")).toHaveCount(0);
+  }
+  await page.screenshot({ path: "test-results/shots/icon-picture.png" });
+  await change.click();
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByText("Upload image", { exact: true }).click()]);
+  await chooser.setFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("x") });
+  await expect(page.locator(".toast")).toContainText("Choose a PNG");
+
+  await change.click();
+  await page.getByPlaceholder("Search emoji").fill("evergreen");
+  await page.getByRole("button", { name: /evergreen/i }).first().click();
+  await expect(icon(bob)).toHaveText("🌲");
+  await page.screenshot({ path: "test-results/shots/icon-emoji.png" });
+  await change.click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(icon(bob)).toHaveCount(0);
+});
