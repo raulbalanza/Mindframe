@@ -68,11 +68,12 @@ Run one instance of the app. Live editing keeps open documents in memory, so two
 |---|---|
 | Teamspaces | A page at the top level for each, with its pages below it. When there is only one, its pages go to the top level |
 | Pages in “Private & Shared” | Your choice: private to the person who imports them (the default), open to the workspace, or left out |
-| All other pages, also those of closed teamspaces | Open to everybody who can see the section. The export does not say who had access |
+| All other pages, also those of closed teamspaces | Open to everybody who can see the section. The export does not say who had access. Older exports have no “Private & Shared” folder, so everything in them counts as open; import them into **Private** if in doubt |
 | Text, colors, lists, toggles, callouts, columns, tables, code, equations, embeds, links between pages | The same. Heading 4 becomes heading 3, and more than four columns become several rows |
 | Images, files and covers | Kept in Mindframe |
 | Databases | Databases with a table view. Linked views show the original database. Other views, filters and sorts are not in the export |
 | Properties | The same type, when all values fit it. Otherwise the property becomes text, so that nothing gets lost |
+| Groups of a status property | Guessed from the names and colors of the options, because they are not in the export |
 | Formulas and rollups | Their last result |
 | Files in properties | At the end of the page of their row |
 | Icons | Emoji only |

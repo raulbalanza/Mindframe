@@ -162,6 +162,7 @@ export function convertBody(body: ChildNode[], ctx: ConvertContext): JsonNode {
     const caption = captionNode ? textOf(captionNode.children).trim() : "";
     const image = find(element.children, (child) => child.name === "img" && !has(child, "icon") && !has(child, "bookmark-image"));
     const anchor = find(element.children, (child) => child.name === "a" && Boolean(child.attribs.href));
+    const isBookmark = Boolean(find(element.children, (child) => has(child, "bookmark")));
     if (has(element, "equation")) return equation(element) ? [{ type: "blockMath", attrs: { latex: equation(element) } }] : [];
     if (image && (has(element, "image") || !anchor)) {
       const ref = refOf(ctx.folder, image.attribs.src ?? "");
@@ -181,11 +182,18 @@ export function convertBody(body: ChildNode[], ctx: ConvertContext): JsonNode {
       const url = ref.url && safeUrl(ref.url);
       const below = caption ? [paragraph(line(captionNode!.children))] : [];
       if (!url) return [paragraph(link(anchor, [])), ...below];
-      if (!has(anchor, "bookmark") && /^https:/.test(url) && embedUrl(url) !== url) return [{ type: "embed", attrs: { url, height: null } }, ...below];
+      if (!isBookmark && /^https:/.test(url) && embedUrl(url) !== url) return [{ type: "embed", attrs: { url, height: null } }, ...below];
       const part = (name: string) => textOf(find(anchor.children, (child) => has(child, name))?.children ?? []).replace(/\s+/g, " ").trim();
       const description = part("bookmark-description");
       const label = part("bookmark-title") || (has(anchor, "bookmark") ? "" : textOf(anchor.children).trim()) || url;
       return [paragraph([{ type: "text", text: label, marks: [{ type: "link", attrs: { href: url } }] }, ...(description ? [{ type: "hardBreak" }, { type: "text", text: description }] : [])]), ...below];
+    }
+    // Older exports have some addresses as plain text.
+    const address = textOf(find(element.children, (child) => has(child, "source"))?.children ?? []).trim();
+    const url = /^https?:\/\/\S+$/.test(address) && safeUrl(address);
+    if (url) {
+      const known = /^https:/.test(url) && embedUrl(url) !== url;
+      return [known ? { type: "embed", attrs: { url, height: null } } : paragraph([{ type: "text", text: address, marks: [{ type: "link", attrs: { href: url } }] }]), ...(caption ? [paragraph(line(captionNode!.children))] : [])];
     }
     return blocks(element.children);
   };

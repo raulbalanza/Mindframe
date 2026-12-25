@@ -31,7 +31,7 @@ const SOURCES: Record<Source, { name: string; hint: string; file: string; steps:
       "Choose the zip file you get here, without unpacking it.",
     ],
     secrets: "Private pages",
-    about: "Notion exports them in a folder called “Private & Shared”. All other pages can be seen by everybody who can see the section you chose, also those of closed teamspaces.",
+    about: "Notion exports them in a folder called “Private & Shared”, which older exports do not have. All other pages can be seen by everybody who can see the section you chose, also those of closed teamspaces.",
     after: "Teamspaces become pages, with their pages below them. Views, comments and old versions are not part of the import.",
   },
   outline: {

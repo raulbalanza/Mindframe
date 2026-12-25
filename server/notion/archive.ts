@@ -65,7 +65,7 @@ export interface Export {
 export const isTable = (element: Element) => classes(element).includes("collection-content");
 
 /** “typesMultipleSelect” on an icon and “property-row-multi_select” on a row name the same type. */
-const typeName = (name: string) => name.toLowerCase().replace(/[^a-z]/g, "").replace("multipleselect", "multiselect");
+const typeName = (name: string) => name.toLowerCase().replace(/[^a-z]/g, "").replace("multipleselect", "multiselect").replace(/^(created|lastedited)at$/, "$1time");
 
 export function readCell(folder: string, cell: Element): Cell {
   const links = findAll(cell.children, (element) => (element.name === "a" && Boolean(element.attribs.href)) || (element.name === "img" && !has(element, "icon")));

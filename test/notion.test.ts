@@ -246,10 +246,28 @@ describe("databases that do not fit", () => {
     expect(log.map((row) => row.title)).toEqual(["Entry"]);
   });
 
+  test("the groups of a status follow its names before its colors", async () => {
+    const { result } = await bring(pack(files([["Status", "Estado"]], [status("Finalizado", "brown")], [status("Falta entregar", "green")], [status("No empezado", "red")])));
+    const { properties } = await ada.api.databases.get.query({ id: result.top[0]!.id });
+    expect(properties[0]!.config.options!.map(({ name, group }) => [name, group])).toEqual([["No empezado", "todo"], ["Falta entregar", "active"], ["Finalizado", "done"]]);
+  });
+
   test("a row exported on its own keeps its properties as text", async () => {
     const { result } = await bring(pack({ [`Call ${id(1)}.html`]: page(1, "Call", "<p>Twice.</p>", { properties: [["status", "State", status("Done", "green")], ["person", "Who", user("Bob")]] }) }));
     expect(toMarkdown(await read(result.top[0]!.id))).toMatch(/\*\*State: \*\*Done|\*\*State:\*\* Done/);
   });
+});
+
+test("links as older exports write them", async () => {
+  const sheet = "https://docs.google.com/spreadsheets/d/abc/edit";
+  const { result } = await bring(pack({
+    [`Old ${id(1)}.html`]: page(1, "Old",
+      '<figure id="1"><div class="source">https://example.com/plain</div></figure>' +
+      `<figure id="2"><div class="bookmark source"><img style="width:1em" src="https://example.com/type.png"/><a href="${sheet}">Our budget</a><br/><a class="bookmark-href" href="${sheet}">${sheet}</a></div></figure>`),
+  }));
+  const doc = await read(result.top[0]!.id);
+  expect(nodes(doc, "text").map((node) => [node.text, node.marks?.[0]?.attrs?.href])).toEqual([["https://example.com/plain", "https://example.com/plain"], ["Our budget", sheet]]);
+  expect(nodes(doc, "imageBlock")).toHaveLength(0);
 });
 
 describe("other files", () => {

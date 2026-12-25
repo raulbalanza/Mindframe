@@ -30,7 +30,15 @@ function readNumber(text: string): { value: number; format: NumberFormat } | nul
   return { value: format === "percent" ? Number((Number(digits) / 100).toPrecision(15)) : Number(digits), format };
 }
 
-const groupOf = (color: string): StatusGroup => (colorOf(color) === "gray" ? "todo" : colorOf(color) === "moss" ? "done" : "active");
+const NOT_YET = /^(not|no|nicht|non|não|niet|sin|to.?do|backlog|pend|planned|offen|à faire|por hacer|a fazer|da fare)\b|^pend/i;
+const OVER = /^(done|complet|finish|closed|shipped|cancel|archiv|hech[oa]|terminad|finaliz|entregad|fertig|erledigt|abgeschlossen|terminé|fini|feit[oa]|conclu|fatto|klaar|voltooid)/i;
+/** The export does not say which group a status is in. Its name tells more than its color, which people choose freely. */
+function groupOf(name: string, color: string, all: string[]): StatusGroup {
+  if (NOT_YET.test(name)) return "todo";
+  if (OVER.test(name)) return "done";
+  if (colorOf(color) === "gray") return "todo";
+  return colorOf(color) === "moss" && !all.some((other) => OVER.test(other)) ? "done" : "active";
+}
 
 /**
  * Make a property out of a column in Notion, with the value for each of its rows. When a single value does not
@@ -66,7 +74,7 @@ export function makeColumn(name: string, type: string, cells: (Cell | undefined)
       const options = new Map<string, { id: string; name: string; color: string }>();
       for (const cell of filled) for (const option of cell.options) if (!options.has(option.name)) options.set(option.name, { id: newId(), ...option });
       if (options.size > 500) return null;
-      const known = [...options.values()].map(({ id, name: label, color }) => ({ id, name: label.slice(0, 200), color: colorOf(color), ...(type === "status" ? { group: groupOf(color) } : {}) }));
+      const known = [...options.values()].map(({ id, name: label, color }) => ({ id, name: label.slice(0, 200), color: colorOf(color), ...(type === "status" ? { group: groupOf(label, color, [...options.keys()]) } : {}) }));
       const ids = read((cell) => (cell.options.length ? cell.options.map((option) => options.get(option.name)!.id) : null));
       if (!ids) return null;
       if (type === "multiselect") return make("multi_select", ids, { options: known });
