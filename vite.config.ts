@@ -52,6 +52,7 @@ export default defineConfig({
       "/export": server,
       "/import": server,
       "/mcp": server,
+      "/manifest.webmanifest": server,
       "/.well-known": server,
       "/live": { target: server, ws: true },
     },

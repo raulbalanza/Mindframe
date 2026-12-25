@@ -11,6 +11,7 @@ import { and, eq, lt, sql } from "drizzle-orm";
 import Fastify, { LogController, type FastifyInstance } from "fastify";
 import { WebSocketServer, type WebSocket } from "ws";
 import type { App } from "./app.ts";
+import { getWorkspace } from "./auth/accounts.ts";
 import { Oidc } from "./auth/oidc.ts";
 import { readSession, SESSION_COOKIE } from "./auth/sessions.ts";
 import { connect, invites, pages, passwordResets, sessions, type Connection } from "./db/index.ts";
@@ -131,6 +132,27 @@ export async function createServer(env: Env, options: { logger?: boolean; connec
     } catch {
       return reply.code(503).send({ status: "database unavailable" });
     }
+  });
+
+  /** Lets browsers install the workspace as an app, under its own name. */
+  server.get("/manifest.webmanifest", async (_request, reply) => {
+    const name = (await getWorkspace(db))?.name ?? "Mindframe";
+    return reply.header("Content-Type", "application/manifest+json").header("Cache-Control", "no-cache").send(
+      JSON.stringify({
+        id: "/",
+        name,
+        short_name: name,
+        start_url: "/",
+        scope: "/",
+        display: "standalone",
+        background_color: "#ffffff",
+        icons: [
+          { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
+          { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
+          { src: "/icon-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+        ],
+      }),
+    );
   });
 
   // The built web app. In development Vite serves it instead.

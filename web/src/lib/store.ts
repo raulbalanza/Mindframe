@@ -32,12 +32,19 @@ export function stored<T>(key: string, fallback: T) {
   return { get: () => value, set, use };
 }
 
+/** The frame of the window, when Mindframe is installed as an app, goes with the mat. */
+function tintWindow(): void {
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getComputedStyle(document.body).backgroundColor);
+}
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", tintWindow);
+
 export type Theme = "system" | "light" | "dark";
 export const theme = stored<Theme>("theme", "system");
 export function applyTheme(): void {
   const value = theme.get();
   if (value === "system") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = value;
+  tintWindow();
 }
 
 /** The workspace decides this. It is kept here so that the page does not start in other colors. */
@@ -45,6 +52,7 @@ const scheme = stored<Scheme>("scheme", "pine");
 export function applyScheme(value: Scheme = scheme.get()): void {
   if (value !== scheme.get()) scheme.set(value);
   document.documentElement.dataset.scheme = value;
+  tintWindow();
 }
 
 export const sidebarOpen = stored("sidebar", true);

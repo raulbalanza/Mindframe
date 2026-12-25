@@ -102,6 +102,7 @@ A single ESM TypeScript package on Node 22. Fastify, tRPC, Drizzle on Postgres, 
 - **Drawings** are SVG files with the Excalidraw scene inside. Each save uploads a new file; if the block changed or disappeared meanwhile, the drawing is added as a second block, so nothing is lost.
 - **Excalidraw** wants a public font server. The plugin in `vite.config.ts` serves the fonts locally and removes that address; the build fails on purpose if an update changes that line. Its "subsetting" warnings in the console are expected.
 - **`overrides` in `package.json`** replace vulnerable packages below Excalidraw. Check `npm audit` when updating it.
+- **Installing as an app:** `/manifest.webmanifest` comes from `server.ts`, because it has the name of the workspace. `web/public/sw.js` only shows `offline.html` when the server cannot be reached; it must not cache the app or pages. It is registered in the build only.
 
 ## Tests
 
@@ -116,6 +117,6 @@ A single ESM TypeScript package on Node 22. Fastify, tRPC, Drizzle on Postgres, 
 
 - Simple, compact code without needless abstraction. Comments say why, not what.
 - Texts in the interface are plain English in sentence case, say what happened and what to do next, and name things as people know them. Errors for people are `badRequest(...)` on the server and `ExplainedError` in the browser.
-- The logo is drawn twice: `Logo` in `ui/kit.tsx` (follows the theme and the color scheme) and `web/public/icon.svg` (white on pine). `logo.png` (512, repository), `web/public/icon.png` (48) and `apple-touch-icon.png` (180, square corners, mark a little smaller) are made from the latter; change all of them together.
+- The logo is drawn twice: `Logo` in `ui/kit.tsx` (follows the theme and the color scheme) and `web/public/icon.svg` (white on pine). `logo.png` (512, repository), `web/public/icon.png` (48), `icon-192.png`, `icon-512.png`, `icon-maskable.png` (512, square corners, mark a little smaller) and `apple-touch-icon.png` (180, square corners, mark a little smaller) are made from the latter; change all of them together.
 - The look: a sheet of paper on a mat, in sage with pine for what is active (or the scheme the workspace chose), ochre for what people said. Everything needs an accessible name; the browser tests find things by it.
 - Describe user-facing changes in `README.md`, and keep this file up to date when something here changes.

@@ -208,6 +208,16 @@ An AI assistant can be misled by what it reads, for example by a page with text 
 
 If an app cannot connect, check that it uses the exact address, including `/mcp`, and that `APP_URL` is right. The answer `401` means that the key is missing, wrong or deleted, or that the MCP server is off.
 
+## Install it as an app
+
+Mindframe can be installed from the browser, so that it opens in a window of its own and has an icon among the other apps. The app has the name of the workspace.
+
+- **Chrome and Edge:** the install button in the address bar, or **Install app** in the menu on Android
+- **Safari on iPhone and iPad:** **Share, Add to Home Screen**
+- **Safari on a Mac:** **File, Add to Dock**
+
+Browsers only offer this when Mindframe is reached over HTTPS (or on `localhost`). The app needs a connection: pages cannot be read or edited offline.
+
 ## Favorites
 
 A favorite with pages inside it can be unfolded in the sidebar, like in the workspace list. An administrator can turn that off for the whole workspace in **Workspace settings**.

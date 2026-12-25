@@ -19,6 +19,8 @@ import { Toasts } from "./ui/toast.tsx";
 
 applyTheme();
 applyScheme();
+// Browsers have it on https and localhost only. While developing it would get in the way.
+if (import.meta.env.PROD) navigator.serviceWorker?.register("/sw.js").catch(() => {});
 
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={queryClient}>
