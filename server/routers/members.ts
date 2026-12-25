@@ -116,7 +116,7 @@ export const membersRouter = router({
   }),
 
   updateWorkspace: adminOnly
-    .input(z.object({ name: z.string().trim().min(1).max(100).optional(), icon: z.string().max(16).nullable().optional(), openSignup: z.boolean().optional(), privateSpace: z.boolean().optional() }))
+    .input(z.object({ name: z.string().trim().min(1).max(100).optional(), icon: z.string().max(16).nullable().optional(), openSignup: z.boolean().optional(), privateSpace: z.boolean().optional(), favoriteSubpages: z.boolean().optional() }))
     .mutation(async ({ ctx, input }) => {
       if (Object.keys(input).length) await ctx.db.update(workspace).set(input);
       ctx.events.broadcast({ type: "workspace" });

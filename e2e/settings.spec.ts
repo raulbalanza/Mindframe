@@ -1,0 +1,111 @@
+import { expect, test } from "@playwright/test";
+import { join, newPage } from "./helpers.ts";
+
+test.describe.configure({ mode: "serial" });
+
+test("turn private pages off and on", async ({ page, browser }) => {
+  const bob = await join(page, browser, "Priva");
+  const section = (name: string) => bob.locator(".tree-head", { hasText: name });
+  await expect(section("Private")).toBeVisible();
+  const gus = await join(page, browser, "Gustav", "Guest");
+  await newPage(page, "Kept secret");
+
+  await page.goto("/settings/workspace");
+  const setting = page.getByRole("switch", { name: "Private pages" });
+  await expect(setting).toBeChecked();
+  await setting.click();
+  try {
+    await expect(setting).not.toBeChecked();
+    await page.screenshot({ path: "test-results/shots/private-setting.png", fullPage: true });
+    // Somebody without private pages loses the section at once, without a reload.
+    await expect(section("Private")).toHaveCount(0);
+    await bob.getByRole("button", { name: "New page", exact: true }).first().click();
+    await bob.waitForURL(/\/p\//);
+    await expect(section("Workspace")).toBeVisible();
+    await bob.getByRole("button", { name: "Share", exact: true }).click();
+    const access = bob.getByRole("combobox", { name: "Who can open this page" });
+    await expect(access).toHaveValue("workspace");
+    await expect(access.locator("option", { hasText: "Only people below" })).toHaveCount(0);
+    await bob.screenshot({ path: "test-results/shots/private-off.png" });
+    // Pages that were there already stay within reach, but none can be added.
+    await expect(page.getByRole("link", { name: "Kept secret" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "New page in Private" })).toHaveCount(0);
+    // A guest has no place for new pages.
+    await gus.goto("/");
+    await expect(gus.getByRole("heading", { name: /Gustav/ })).toBeVisible();
+    await expect(gus.getByRole("button", { name: "New page" })).toHaveCount(0);
+    await expect(gus.locator(".profile-button")).toHaveText(/Gustav/);
+    await page.goto("/settings/import");
+    await expect(page.getByRole("radio", { name: "Leave them out" })).toBeChecked();
+    await expect(page.getByRole("radio", { name: "Keep them private" })).toHaveCount(0);
+  } finally {
+    await page.goto("/settings/workspace");
+    if (!(await setting.isChecked())) await setting.click();
+    await expect(setting).toBeChecked();
+  }
+  await expect(section("Private")).toBeVisible();
+});
+
+test("unfold favorites, unless the workspace turns that off", async ({ page }) => {
+  await newPage(page, "Field guide");
+  await page.getByRole("button", { name: "Add to favorites" }).click();
+  const favorites = page.locator(".tree-section").filter({ has: page.getByRole("button", { name: "Favorites", exact: true }) });
+  const mine = page.locator(".tree-section").filter({ has: page.getByRole("button", { name: "Private", exact: true }) });
+  const row = (section: typeof favorites, title: string) => section.locator(".tree-row", { hasText: title });
+  await expect(row(favorites, "Field guide")).toBeVisible();
+  // Nothing inside yet, so nothing to unfold.
+  await expect(row(favorites, "Field guide").getByRole("button", { name: "Expand" })).toHaveCount(0);
+
+  const add = async (parent: string, title: string) => {
+    const before = page.url();
+    await row(mine, parent).hover();
+    await row(mine, parent).getByRole("button", { name: "New page inside" }).click();
+    await page.waitForURL((url) => url.href !== before);
+    await page.getByRole("textbox", { name: "Title" }).fill(title);
+    await expect(row(mine, title)).toBeVisible();
+  };
+  await add("Field guide", "Birds");
+  await add("Birds", "Herons");
+  await row(mine, "Field guide").getByRole("button", { name: "Collapse" }).click();
+  await expect(row(mine, "Birds")).toHaveCount(0);
+
+  // Favorites have a state of their own, and it survives a reload.
+  await row(favorites, "Field guide").getByRole("button", { name: "Expand" }).click();
+  await row(favorites, "Birds").getByRole("button", { name: "Expand" }).click();
+  await expect(row(favorites, "Herons")).toBeVisible();
+  await expect(row(mine, "Birds")).toHaveCount(0);
+  await page.reload();
+  await row(favorites, "Herons").getByRole("link").click();
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveText("Herons");
+  await expect(row(favorites, "Herons")).toHaveClass(/active/);
+  // The rows work as they do in the other lists.
+  await row(favorites, "Birds").hover();
+  await row(favorites, "Birds").getByRole("button", { name: "Options for Birds" }).click();
+  await expect(page.getByRole("menuitem", { name: "New page inside" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.screenshot({ path: "test-results/shots/favorites-unfolded.png" });
+
+  await page.goto("/settings/workspace");
+  const setting = page.getByRole("switch", { name: "Subpages in favorites" });
+  await expect(setting).toBeChecked();
+  await setting.click();
+  try {
+    await expect(row(favorites, "Field guide")).toBeVisible();
+    await expect(row(favorites, "Birds")).toHaveCount(0);
+    await expect(row(favorites, "Field guide").getByRole("button", { name: /Expand|Collapse/ })).toHaveCount(0);
+    await page.screenshot({ path: "test-results/shots/favorites-setting.png" });
+  } finally {
+    if (!(await setting.isChecked())) await setting.click();
+    await expect(setting).toBeChecked();
+  }
+  await expect(row(favorites, "Herons")).toBeVisible();
+
+  // Trashing the open page from here leaves it, and the page above has nothing to unfold any more.
+  await row(favorites, "Herons").getByRole("link").click();
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveText("Herons");
+  await row(favorites, "Herons").hover();
+  await row(favorites, "Herons").getByRole("button", { name: "Options for Herons" }).click();
+  await page.getByRole("menuitem", { name: "Move to trash" }).click();
+  await page.waitForURL((url) => url.pathname === "/");
+  await expect(row(favorites, "Herons")).toHaveCount(0);
+});

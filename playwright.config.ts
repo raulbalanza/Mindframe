@@ -25,9 +25,9 @@ export default defineConfig({
   },
   projects: [
     { name: "setup", testMatch: "setup.ts" },
-    { name: "app", testMatch: "*.spec.ts", testIgnore: "private-space.spec.ts", dependencies: ["setup"], use: { storageState: "test-results/.auth/admin.json" } },
-    // Changes a setting of the whole workspace, so nothing else may run at the same time.
-    { name: "settings", testMatch: "private-space.spec.ts", dependencies: ["app"], use: { storageState: "test-results/.auth/admin.json" } },
+    { name: "app", testMatch: "*.spec.ts", testIgnore: "settings.spec.ts", dependencies: ["setup"], use: { storageState: "test-results/.auth/admin.json" } },
+    // These change settings of the whole workspace, so nothing else may run at the same time.
+    { name: "settings", testMatch: "settings.spec.ts", dependencies: ["app"], use: { storageState: "test-results/.auth/admin.json" } },
   ],
   webServer: {
     command: "node e2e/reset.mjs && node dist/server/index.js",

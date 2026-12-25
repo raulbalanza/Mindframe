@@ -43,7 +43,7 @@ export const authRouter = router({
     const { user } = ctx;
     return {
       needsSetup: !workspace,
-      workspace: workspace && { name: workspace.name, icon: workspace.icon, openSignup: workspace.openSignup, privateSpace: workspace.privateSpace },
+      workspace: workspace && { name: workspace.name, icon: workspace.icon, openSignup: workspace.openSignup, privateSpace: workspace.privateSpace, favoriteSubpages: workspace.favoriteSubpages },
       passwordLogin: ctx.env.PASSWORD_LOGIN,
       oidc: ctx.oidc.enabled ? { name: ctx.env.OIDC_NAME } : null,
       canEmail: ctx.mailer.enabled,

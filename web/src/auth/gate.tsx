@@ -201,7 +201,7 @@ export function Forgot({ status }: { status: Status }) {
   );
   if (!status.canEmail) {
     return (
-      <Frame title="Reset your password" intro="This server cannot send email. Ask an administrator for a reset link; they can create one under Settings, Members.">
+      <Frame title="Reset your password" intro="This server cannot send email. Ask an administrator for a reset link; they can create one under Workspace settings, Members.">
         {back}
       </Frame>
     );

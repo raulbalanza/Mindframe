@@ -1,0 +1,1 @@
+ALTER TABLE "workspace" ADD COLUMN "favorite_subpages" boolean DEFAULT true NOT NULL;

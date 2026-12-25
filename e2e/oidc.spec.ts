@@ -17,7 +17,7 @@ test("sign in with Keycloak, get the role from a group, and sign out there too",
   // Olivia is in the administrators group, and lands where she wanted to go.
   await expect(page).toHaveURL(/settings\/members/);
   await expect(page.getByRole("listitem").filter({ hasText: "Olivia Reyes (you)" }).getByRole("combobox")).toHaveValue("admin");
-  await page.getByRole("button", { name: "Northwind Studio" }).click();
+  await page.locator(".profile-button").click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await page.waitForURL(/\/login/);
   await page.getByRole("link", { name: "Continue with Keycloak" }).click();

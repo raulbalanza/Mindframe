@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
+import { useImport } from "../lib/actions.ts";
 import { api, errorText, queryClient, sendBackup } from "../lib/api.ts";
 import { usePrivateSpace } from "../lib/session.tsx";
 import { PageIcon } from "../ui/kit.tsx";
@@ -14,6 +15,18 @@ const CHOICES: [Choice, string, string][] = [
   ["workspace", "Open them to the workspace", "Every member can read and edit them."],
   ["skip", "Leave them out", "The result lists what was left out."],
 ];
+
+export function ImportFiles() {
+  const importFiles = useImport();
+  const privateSpace = usePrivateSpace();
+  return (
+    <section>
+      <h2>Import Markdown or CSV</h2>
+      <p>A Markdown file becomes a page, a CSV file becomes a database. You can choose several at once. They are added to {privateSpace ? "your private pages" : "the workspace"}.</p>
+      <button type="button" className="button" onClick={() => importFiles(null)}>Choose files</button>
+    </section>
+  );
+}
 
 export function ImportFromOutline() {
   const privateSpace = usePrivateSpace();

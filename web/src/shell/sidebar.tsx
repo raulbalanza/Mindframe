@@ -1,9 +1,9 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
-  ChevronRight, Database, FileText, FileUp, FolderInput, Home, Inbox, LayoutTemplate, Lock, LogOut, Moon, MoreHorizontal, PanelLeftClose, Plus, Search, Settings, Star, Trash2, Copy, Monitor, Sun, UserPlus,
+  ChevronRight, ChevronsUpDown, CircleUserRound, Database, FileText, FileUp, Home, Inbox, LayoutTemplate, Lock, LogOut, Moon, MoreHorizontal, PanelLeftClose, Plus, Search, Settings, Star, Trash2, Copy, Monitor, Sun, Users,
 } from "lucide-react";
 import { useMemo, useState, type DragEvent, type ReactNode } from "react";
-import { Link, NavLink, useNavigate, useParams } from "react-router";
+import { Link, NavLink, useMatch, useNavigate } from "react-router";
 import { atLeast } from "../../../shared/access.ts";
 import { byPosition } from "../../../shared/order.ts";
 import { useCreatePage, useDuplicatePage, useImport, useSetFavorite, useTrashPage } from "../lib/actions.ts";
@@ -15,7 +15,7 @@ import { Avatar, IconButton, Logo, Menu, MenuItem, MenuLine, MenuTitle, PageIcon
 import { InboxPanel } from "./inbox.tsx";
 
 const foldedSections = stored<Record<string, boolean>>("sections", {});
-type Section = "workspace" | "private" | "shared";
+type Section = "workspace" | "private" | "shared" | "favorites";
 
 export function Sidebar({ status, onSearch }: { status: Outputs["auth"]["status"]; onSearch: () => void }) {
   const me = useMe();
@@ -57,7 +57,7 @@ export function Sidebar({ status, onSearch }: { status: Outputs["auth"]["status"
       <div className="tree">
         {!!favorites?.length && (
           <TreeSection name="Favorites" id="favorites">
-            {favorites.map((page) => <FavoriteRow key={page.id} page={page} />)}
+            {favorites.map((page) => <FavoriteRow key={page.id} page={page} all={status.workspace?.favoriteSubpages === false ? null : children} />)}
           </TreeSection>
         )}
         {me.role !== "guest" && (
@@ -82,17 +82,44 @@ export function Sidebar({ status, onSearch }: { status: Outputs["auth"]["status"
 
       <NavLink to="/templates" className="nav-item"><LayoutTemplate size={16} />Templates</NavLink>
       <NavLink to="/trash" className="nav-item"><Trash2 size={16} />Trash</NavLink>
-      <NavLink to="/settings" className="nav-item"><Settings size={16} />Settings</NavLink>
+      <ProfileMenu />
     </nav>
   );
 }
 
+/** Everything about the workspace. What is about the person is in the menu at the bottom. */
 function WorkspaceMenu({ status }: { status: Outputs["auth"]["status"] }) {
+  const admin = useMe().role === "admin";
+  const navigate = useNavigate();
+  const tab = useMatch("/settings/:tab")?.params.tab;
+  const name = (
+    <>
+      {status.workspace?.icon ? <span style={{ fontSize: 18, overflow: "visible" }}>{status.workspace.icon}</span> : <Logo />}
+      <span>{status.workspace?.name}</span>
+    </>
+  );
+  // Only administrators have something to do here.
+  if (!admin) return <div className="workspace-button">{name}</div>;
+  return (
+    <Menu trigger={<button type="button" className={`workspace-button ${tab && tab !== "account" ? "active" : ""}`}>{name}<ChevronsUpDown size={14} /></button>}>
+      <MenuItem icon={<Settings size={16} />} onSelect={() => navigate("/settings/workspace")}>Workspace settings</MenuItem>
+      <MenuItem icon={<Users size={16} />} onSelect={() => navigate("/settings/members")}>Members and invitations</MenuItem>
+    </Menu>
+  );
+}
+
+const THEMES: [Theme, string, ReactNode][] = [
+  ["system", "Match system", <Monitor size={16} />],
+  ["light", "Light", <Sun size={16} />],
+  ["dark", "Dark", <Moon size={16} />],
+];
+
+/** The signed-in person, with their own settings. */
+function ProfileMenu() {
   const me = useMe();
   const navigate = useNavigate();
-  const importFiles = useImport();
-  const canAdd = useCanAddPages();
   const current = theme.use();
+  const active = useMatch("/settings/account");
   const logout = async () => {
     const { redirect } = await client.auth.logout.mutate();
     if (redirect) location.href = redirect;
@@ -101,29 +128,19 @@ function WorkspaceMenu({ status }: { status: Outputs["auth"]["status"] }) {
       location.href = "/login";
     }
   };
-  const themes: [Theme, string, ReactNode][] = [
-    ["system", "Match system", <Monitor size={16} />],
-    ["light", "Light", <Sun size={16} />],
-    ["dark", "Dark", <Moon size={16} />],
-  ];
   return (
-    <Menu trigger={
-      <button type="button" className="workspace-button">
-        {status.workspace?.icon ? <span style={{ fontSize: 18, overflow: "visible" }}>{status.workspace.icon}</span> : <Logo />}
-        <span>{status.workspace?.name}</span>
+    <Menu side="top" trigger={
+      <button type="button" className={`profile-button ${active ? "active" : ""}`}>
+        <Avatar person={me} size={26} />
+        <span>{me.name}</span>
+        <ChevronsUpDown size={14} />
       </button>
     }>
-      <div className="menu-item" style={{ cursor: "default" }}>
-        <Avatar person={me} size={28} />
-        <span className="grow">{me.name}<br /><small className="hint">{me.email}</small></span>
-      </div>
-      <MenuLine />
-      {me.role === "admin" && <MenuItem icon={<UserPlus size={16} />} onSelect={() => navigate("/settings/members")}>Invite people</MenuItem>}
-      {canAdd && <MenuItem icon={<FileUp size={16} />} onSelect={() => importFiles(null)}>Import Markdown or CSV</MenuItem>}
-      {me.role === "admin" && <MenuItem icon={<FolderInput size={16} />} onSelect={() => navigate("/settings/import")}>Import from Outline</MenuItem>}
+      {me.email && <MenuTitle>{me.email}</MenuTitle>}
+      <MenuItem icon={<CircleUserRound size={16} />} onSelect={() => navigate("/settings/account")}>Your account</MenuItem>
       <MenuLine />
       <MenuTitle>Appearance</MenuTitle>
-      {themes.map(([value, label, icon]) => (
+      {THEMES.map(([value, label, icon]) => (
         <MenuItem key={value} icon={icon} keepOpen checked={current === value} onSelect={() => { theme.set(value); applyTheme(); }}>{label}</MenuItem>
       ))}
       <MenuLine />
@@ -161,6 +178,9 @@ function TreeSection({ name, id, onAdd, drop, children }: { name: string; id: st
   );
 }
 
+/** The page that is open. The sidebar is outside the routes, so it has no parameters of its own. */
+const useCurrentPage = () => useMatch("/p/:id")?.params.id;
+
 let dragged: TreePage | null = null;
 
 function useMovePage() {
@@ -168,25 +188,39 @@ function useMovePage() {
   return mutate;
 }
 
-function Branch({ pages, all, depth, section }: { pages: TreePage[] | undefined; all: Map<string, TreePage[]>; depth: number; section: Section }) {
+/** Whether a page is unfolded. With a favorite, that counts for the list below this favorite only. */
+function useUnfolded(id: string, favorite?: string) {
+  const key = favorite ? `${favorite}/${id}` : id;
+  const open = Boolean(expandedPages.use()[key]);
+  return [open, (next: boolean) => expandedPages.set((all) => ({ ...all, [key]: next }))] as const;
+}
+
+interface BranchProps {
+  all: Map<string, TreePage[]>;
+  depth: number;
+  section: Section;
+  /** The favorite this is listed under. */
+  favorite?: string;
+}
+
+function Branch({ pages, ...place }: BranchProps & { pages: TreePage[] | undefined }) {
   return (
     <>
-      {pages?.map((page, index) => <TreeItem key={page.id} page={page} previous={pages[index - 1]} all={all} depth={depth} section={section} />)}
+      {pages?.map((page, index) => <TreeItem key={page.id} page={page} previous={pages[index - 1]} {...place} />)}
     </>
   );
 }
 
 type DropPlace = "before" | "inside" | "after";
 
-function TreeItem({ page, previous, all, depth, section }: { page: TreePage; previous?: TreePage; all: Map<string, TreePage[]>; depth: number; section: Section }) {
-  const open = Boolean(expandedPages.use()[page.id]);
+function TreeItem({ page, previous, all, depth, section, favorite }: BranchProps & { page: TreePage; previous?: TreePage }) {
+  const [open, toggle] = useUnfolded(page.id, favorite);
   const below = all.get(page.id);
   const [drop, setDrop] = useState<DropPlace | null>(null);
   const move = useMovePage();
   const create = useCreatePage();
-  const { id: current } = useParams();
+  const current = useCurrentPage();
   const canEdit = atLeast(page.level, "edit");
-  const toggle = (next: boolean) => expandedPages.set((all) => ({ ...all, [page.id]: next }));
 
   /** A page cannot be dropped into itself or anything below it. */
   const isBelowDragged = () => {
@@ -229,7 +263,7 @@ function TreeItem({ page, previous, all, depth, section }: { page: TreePage; pre
           } else {
             const before = previous?.id === dragged.id ? undefined : previous?.id;
             const afterId = where === "after" ? page.id : (before ?? null);
-            move({ id: dragged.id, parentId: page.parentId, afterId, ...(page.parentId || section === "shared" ? {} : { section }) });
+            move({ id: dragged.id, parentId: page.parentId, afterId, ...(page.parentId || section === "shared" || section === "favorites" ? {} : { section }) });
           }
         }}
       >
@@ -250,7 +284,7 @@ function TreeItem({ page, previous, all, depth, section }: { page: TreePage; pre
           )}
         </span>
       </div>
-      {open && page.kind === "page" && (below ? <Branch pages={below} all={all} depth={depth + 1} section={section} /> : <p className="tree-empty" style={{ paddingLeft: 24 + (depth + 1) * 14 }}>No pages inside</p>)}
+      {open && page.kind === "page" && (below ? <Branch pages={below} all={all} depth={depth + 1} section={section} favorite={favorite} /> : <p className="tree-empty" style={{ paddingLeft: 24 + (depth + 1) * 14 }}>No pages inside</p>)}
     </>
   );
 }
@@ -261,7 +295,7 @@ function PageActions({ page }: { page: TreePage }) {
   const favorite = useSetFavorite();
   const create = useCreatePage();
   const importFiles = useImport();
-  const { id: current } = useParams();
+  const current = useCurrentPage();
   const canEdit = atLeast(page.level, "edit");
   return (
     <Menu trigger={<button type="button" className="icon-button small" aria-label={`Options for ${titleOf(page)}`}><MoreHorizontal size={16} /></button>}>
@@ -285,13 +319,22 @@ function PageActions({ page }: { page: TreePage }) {
   );
 }
 
-function FavoriteRow({ page }: { page: Outputs["pages"]["favorites"][number] }) {
-  const { id: current } = useParams();
+/** With "all", a favorite can be unfolded to browse the pages inside it. */
+function FavoriteRow({ page, all }: { page: Outputs["pages"]["favorites"][number]; all: Map<string, TreePage[]> | null }) {
+  const current = useCurrentPage();
   const favorite = useSetFavorite();
+  const [open, toggle] = useUnfolded(page.id, page.id);
+  const below = all?.get(page.id);
   return (
-    <div className={`tree-row ${current === page.id ? "active" : ""}`} style={{ paddingLeft: 8 }}>
-      <Link to={`/p/${page.id}`}><PageIcon page={page} /><span>{titleOf(page)}</span></Link>
-      <span className="tools"><IconButton label="Remove from favorites" className="small on" onClick={() => favorite.mutate({ id: page.id, favorite: false })}><Star size={14} fill="currentColor" /></IconButton></span>
-    </div>
+    <>
+      <div className={`tree-row ${current === page.id ? "active" : ""}`} style={{ paddingLeft: all ? 2 : 8 }}>
+        {below ? (
+          <button type="button" className="twist" aria-label={open ? "Collapse" : "Expand"} aria-expanded={open} onClick={() => toggle(!open)}><ChevronRight size={14} /></button>
+        ) : all && <span className="twist" />}
+        <Link to={`/p/${page.id}`} aria-current={current === page.id ? "page" : undefined}><PageIcon page={page} /><span>{titleOf(page)}</span></Link>
+        <span className="tools"><IconButton label="Remove from favorites" className="small on" onClick={() => favorite.mutate({ id: page.id, favorite: false })}><Star size={14} fill="currentColor" /></IconButton></span>
+      </div>
+      {all && below && open && <Branch pages={below} all={all} depth={1} section="favorites" favorite={page.id} />}
+    </>
   );
 }

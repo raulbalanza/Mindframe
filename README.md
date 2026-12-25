@@ -56,7 +56,7 @@ Run one instance of the app. Live editing keeps open documents in memory, so two
 
 1. Set up Mindframe and invite your team. Authors and mentions are matched to people by email address, and only during the import.
 2. In Outline, go to **Settings, Export** and export the workspace as **JSON**, with attachments. Tick private collections if you want them.
-3. In Mindframe, an administrator opens **Settings, Import**, chooses what happens to private collections, and chooses the zip file.
+3. In Mindframe, an administrator opens **Workspace settings, Import** from the menu at the top left, chooses what happens to private collections, and chooses the zip file.
 
 | In Outline | In Mindframe |
 |---|---|
@@ -74,17 +74,21 @@ The import adds everything or nothing, and tells you at the end what needs atten
 
 ## Private pages
 
-Everyone has a private space, for pages that only they can see until they share them. An administrator can turn that off for the whole workspace in **Settings, Workspace**. Then:
+Everyone has a private space, for pages that only they can see until they share them. An administrator can turn that off for the whole workspace in **Workspace settings**. Then:
 
 - New pages, copies and imports go to the workspace, and pages cannot be moved to a private space. Guests add pages inside the pages shared with them.
 - Private pages that already exist stay private and can still be edited. Their owners can move them to the workspace. Administrators do not get to see them.
 - A page inside another one can still be limited to chosen people.
 
+## Favorites
+
+A favorite with pages inside it can be unfolded in the sidebar, like in the workspace list. An administrator can turn that off for the whole workspace in **Workspace settings**.
+
 ## Sign-in
 
 ### Accounts in Mindframe
 
-People join by invitation from **Settings, Members**. With `SMTP_URL` set, invitations and password resets go out by email. Without it, an administrator gets a link to pass on. An administrator can also allow open sign-up in **Settings, Workspace**.
+People join by invitation from **Workspace settings, Members**. With `SMTP_URL` set, invitations and password resets go out by email. Without it, an administrator gets a link to pass on. An administrator can also allow open sign-up in **Workspace settings**.
 
 ### Keycloak
 

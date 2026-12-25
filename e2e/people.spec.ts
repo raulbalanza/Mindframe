@@ -93,7 +93,56 @@ test("sign out and in again with a password", async ({ browser }) => {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/settings\/account/);
   await page.screenshot({ path: "test-results/shots/settings.png" });
-  await page.getByRole("button", { name: "Northwind Studio" }).click();
+  await page.locator(".profile-button").click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/login/);
+});
+
+test("the workspace menu is at the top, the own profile at the bottom", async ({ page, browser }) => {
+  const bob = await join(page, browser, "Benedikta");
+  const profile = bob.locator(".profile-button");
+  await expect(profile).toHaveText(/Benedikta/);
+  await expect(profile.locator("img")).toHaveCount(0);
+  await profile.click();
+  await expect(bob.getByRole("menu")).toContainText("benedikta@example.com");
+  await bob.getByRole("menuitem", { name: "Dark" }).click();
+  await expect(bob.locator("html")).toHaveAttribute("data-theme", "dark");
+  await bob.getByRole("menuitem", { name: "Match system" }).click();
+  await bob.getByRole("menuitem", { name: "Your account" }).click();
+  await expect(bob.getByRole("heading", { name: "Your account" })).toBeVisible();
+  await expect(bob.locator(".tabs")).toHaveCount(0);
+  await expect(profile).toHaveClass(/active/);
+
+  const png = await bob.evaluate(() => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 64, height: 64 });
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = "#b5532a";
+    context.fillRect(0, 0, 64, 64);
+    return canvas.toDataURL("image/png").split(",")[1]!;
+  });
+  await bob.locator('input[type="file"]').setInputFiles({ name: "me.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  await expect.poll(() => profile.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(64);
+  await bob.getByLabel("Name").fill("Benedikta van der Woodsen-Montgomery");
+  await bob.getByLabel("Name").press("Enter");
+  await expect(profile).toHaveText(/Montgomery/);
+  // A long name must not push the sidebar wider.
+  expect(await bob.locator(".sidebar").evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await bob.screenshot({ path: "test-results/shots/profile-account.png" });
+
+  // Members find no workspace settings, not even by address.
+  await expect(bob.locator("div.workspace-button")).toHaveText("Northwind Studio");
+  await bob.goto("/settings/workspace");
+  await expect(bob).toHaveURL(/settings\/account/);
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Northwind Studio" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Workspace settings", "Members and invitations"]);
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: "test-results/shots/menu-workspace.png" });
+  await page.getByRole("menuitem", { name: "Workspace settings" }).click();
+  await expect(page.getByRole("heading", { name: "Workspace settings" })).toBeVisible();
+  await expect(page.locator(".tabs a")).toHaveText(["General", "Members", "Import"]);
+  await page.locator(".profile-button").click();
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: "test-results/shots/menu-profile.png" });
 });

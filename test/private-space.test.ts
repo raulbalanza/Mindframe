@@ -20,6 +20,7 @@ const sectionOf = async (who: Pick<Person, "api">, id: string) => (await who.api
 test("it is on at first, and only administrators can change it", async () => {
   expect((await bob.api.auth.status.query()).workspace?.privateSpace).toBe(true);
   await expect(bob.api.members.updateWorkspace.mutate({ privateSpace: false })).rejects.toThrow();
+  await expect(bob.api.members.updateWorkspace.mutate({ favoriteSubpages: false })).rejects.toThrow();
   const { id } = await bob.api.pages.create.mutate({ title: "Mine" });
   expect(await sectionOf(bob, id)).toBe("private");
 });

@@ -61,7 +61,7 @@ export function Avatar({ person, size = 24 }: { person: Pick<Member, "id" | "nam
 
 // -- Menus ------------------------------------------------------------------
 
-export function Menu({ trigger, children, align = "start", side, ...root }: { trigger: ReactNode; children: ReactNode; align?: "start" | "end" | "center"; side?: "bottom" | "right" } & ComponentProps<typeof DropdownMenu.Root>) {
+export function Menu({ trigger, children, align = "start", side, ...root }: { trigger: ReactNode; children: ReactNode; align?: "start" | "end" | "center"; side?: "top" | "bottom" | "right" } & ComponentProps<typeof DropdownMenu.Root>) {
   return (
     <DropdownMenu.Root modal={false} {...root}>
       <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>

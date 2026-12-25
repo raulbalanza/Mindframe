@@ -33,6 +33,8 @@ export const workspace = pgTable(
     openSignup: boolean("open_signup").notNull().default(false),
     /** Whether people can keep pages of their own at the top level. Existing ones stay when this is turned off. */
     privateSpace: boolean("private_space").notNull().default(true),
+    /** Whether a favorite can be unfolded in the sidebar to show the pages inside it. */
+    favoriteSubpages: boolean("favorite_subpages").notNull().default(true),
     createdAt: createdAt(),
   },
   (table) => [check("workspace_single_row", sql`${table.id} = 1`)],

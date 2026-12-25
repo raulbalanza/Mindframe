@@ -7,7 +7,8 @@ test.describe.configure({ mode: "serial" });
 test("import a backup from Outline", async ({ page }) => {
   await page.goto("/");
   await page.locator(".workspace-button").click();
-  await page.getByRole("menuitem", { name: "Import from Outline" }).click();
+  await page.getByRole("menuitem", { name: "Workspace settings" }).click();
+  await page.getByRole("link", { name: "Import", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Import from Outline" })).toBeVisible();
   const input = page.locator('input[type="file"]');
   await input.setInputFiles({ name: "notes.zip", mimeType: "application/zip", buffer: Buffer.from("nothing") });

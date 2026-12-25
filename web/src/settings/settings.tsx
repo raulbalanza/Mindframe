@@ -9,32 +9,39 @@ import { applyTheme, theme, type Theme } from "../lib/store.ts";
 import { Avatar, CommitInput, copyText, Dialog, EmojiPicker, Logo, Popover, Switch } from "../ui/kit.tsx";
 import { toast } from "../ui/toast.tsx";
 import { Screen } from "../shell/home.tsx";
-import { ImportFromOutline } from "./import.tsx";
+import { ImportFiles, ImportFromOutline } from "./import.tsx";
 
 type Status = Outputs["auth"]["status"];
 const ROLE_LABELS: Record<Role, string> = { admin: "Administrator", member: "Member", guest: "Guest" };
 const refreshStatus = () => queryClient.invalidateQueries({ queryKey: api.auth.status.queryKey() });
 
+/** Two screens: the account of the person, and the workspace for administrators. */
 export function SettingsScreen({ status }: { status: Status }) {
   const { tab } = useParams();
-  const me = useMe();
-  if (!tab) return <Navigate to="/settings/account" replace />;
-  const admin = me.role === "admin";
-  if (!["account", ...(admin ? ["members", "workspace", "import"] : [])].includes(tab)) return <Navigate to="/settings/account" replace />;
+  const admin = useMe().role === "admin";
+  if (tab === "account") {
+    return (
+      <Screen title="Your account">
+        <div className="plain">
+          <h1>Your account</h1>
+          <Account status={status} />
+        </div>
+      </Screen>
+    );
+  }
+  if (!admin || !["workspace", "members", "import"].includes(tab ?? "")) return <Navigate to="/settings/account" replace />;
   return (
-    <Screen title="Settings">
+    <Screen title="Workspace settings">
       <div className="plain">
-        <h1>Settings</h1>
+        <h1>Workspace settings</h1>
         <nav className="tabs">
-          <NavLink to="/settings/account">Your account</NavLink>
-          {admin && <NavLink to="/settings/members">Members</NavLink>}
-          {admin && <NavLink to="/settings/workspace">Workspace</NavLink>}
-          {admin && <NavLink to="/settings/import">Import</NavLink>}
+          <NavLink to="/settings/workspace">General</NavLink>
+          <NavLink to="/settings/members">Members</NavLink>
+          <NavLink to="/settings/import">Import</NavLink>
         </nav>
-        {tab === "account" && <Account status={status} />}
-        {tab === "members" && <Members status={status} />}
         {tab === "workspace" && <Workspace status={status} />}
-        {tab === "import" && <ImportFromOutline />}
+        {tab === "members" && <Members status={status} />}
+        {tab === "import" && <><ImportFromOutline /><ImportFiles /></>}
       </div>
     </Screen>
   );
@@ -236,6 +243,10 @@ function Workspace({ status }: { status: Status }) {
         <div className="setting">
           <div><span className="label">Private pages</span><p className="hint">Everyone has a private space, for pages that only they can see until they share them. When off, new pages go to the workspace. Private pages that already exist stay private.</p></div>
           <Switch label="Private pages" checked={workspace.privateSpace} onChange={(privateSpace) => update.mutate({ privateSpace })} />
+        </div>
+        <div className="setting">
+          <div><span className="label">Subpages in favorites</span><p className="hint">Favorites can be unfolded in the sidebar, to browse the pages inside them.</p></div>
+          <Switch label="Subpages in favorites" checked={workspace.favoriteSubpages} onChange={(favoriteSubpages) => update.mutate({ favoriteSubpages })} />
         </div>
       </section>
       <section>
