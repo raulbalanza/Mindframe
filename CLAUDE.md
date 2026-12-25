@@ -2,7 +2,7 @@
 
 A self-hosted workspace for documents, wikis and databases. **One deployment is one workspace**; do not add multi-workspace support. People sign in with native accounts, OIDC (such as Keycloak), or both. `README.md` describes the features, settings and deployment for users; read it for product behavior.
 
-**Never copy code from other products**, and do not mention competing ones in code or documentation. The only exception is the import from another product: its code, its options and its guide in `README.md`.
+**Never copy code from other products**, and do not mention competing ones in code or documentation. The only exceptions are the imports from other products: their code, their options and their guides in `README.md`.
 
 ## Commands
 
@@ -37,8 +37,9 @@ A single ESM TypeScript package on Node 22. Fastify, tRPC, Drizzle on Postgres, 
 - `server.ts` sets up HTTP, CSP, WebSockets and the regular clean-up; `app.ts` is the `App` object that handlers get; `env.ts` reads all settings (document new ones in `.env.example`)
 - `access.ts`: permission checks. `pages.ts`: create, move, copy, trash, archive. `sections.ts`: sections of the sidebar, and where new pages go (`placeFor`). `docs.ts`: page bodies
 - `routers/`: the tRPC API. `trpc.ts`: `publicProcedure`, `authed`, `memberOnly`, `adminOnly`
-- `files.ts`, `export.ts` and `outline/index.ts` are plain HTTP routes (`/files`, `/export`, `/import`), because they stream
-- `auth/`: accounts, sessions, OIDC. `outline/`: backup import (`backup` reads the zip, `convert` the documents, `import` writes)
+- `files.ts`, `export.ts` and `imports/index.ts` are plain HTTP routes (`/files`, `/export`, `/import`), because they stream
+- `auth/`: accounts, sessions, OIDC. `import.ts`: single Markdown and CSV files
+- `imports/`: what imports from other products share. `index.ts` has the route, the list of sources and the `Importer` (one at a time), `write.ts` saves pages, databases and files, all or nothing. `outline/` reads a JSON backup (`backup` the zip, `convert` the documents). `notion/` reads an HTML export (`archive` the zip and its pages, `import` works out the tree and the databases, `convert` the bodies, `columns` the properties, `dates`)
 - `mcp/`: the endpoint for apps (`/mcp`). `index.ts` checks the key, `tools.ts` has the tools, `reach.ts` says what apps may open, `body.ts` turns changed Markdown back into blocks, `values.ts` does the same for properties
 - `search.ts`: the search, for people and apps
 - `events.ts`: tells browsers what changed. `notify.ts`: inbox
@@ -104,6 +105,7 @@ A single ESM TypeScript package on Node 22. Fastify, tRPC, Drizzle on Postgres, 
 
 ## Tests
 
+- `test/notion-export.ts` builds an export by hand, in the shape of a real one; the browser tests use it too. All imports are in `e2e/import.spec.ts`, because the server does one at a time.
 - `test/mcp.test.ts` talks to `/mcp` with the official client. A new tool needs a test of what it must *not* reach.
 - `test/harness.ts`: `startServer()` gives a complete server, `setup()` creates the administrator, `join(name, role)` adds people. Test permissions here, including what people must *not* see.
 - `e2e/helpers.ts`: `newPage`, `slash`, `body`, `join` (the name becomes the email address, so use plain ASCII). All files share one workspace and run in parallel: use page titles of their own. `setup.ts` signs in first, so do not use `--no-deps`.

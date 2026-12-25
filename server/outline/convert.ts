@@ -2,7 +2,7 @@ import type { Color } from "../../shared/colors.ts";
 import type { JsonMark, JsonNode } from "../../shared/editor/json.ts";
 import { isShownImage } from "../../shared/files.ts";
 import { safeUrl } from "../../shared/urls.ts";
-import { emojiNamed } from "./icons.ts";
+import { emojiNamed } from "../imports/icons.ts";
 
 /** What could not be brought over as it was. */
 export type Lost = "file" | "link" | "person" | "emoji" | "image" | "block";

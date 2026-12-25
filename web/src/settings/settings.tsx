@@ -9,7 +9,7 @@ import { applyTheme, theme, type Theme } from "../lib/store.ts";
 import { Avatar, CommitInput, copyText, Dialog, EmojiPicker, Popover, Switch, WorkspaceIcon } from "../ui/kit.tsx";
 import { toast } from "../ui/toast.tsx";
 import { Screen } from "../shell/home.tsx";
-import { ImportFiles, ImportFromOutline } from "./import.tsx";
+import { Import } from "./import.tsx";
 import { AppKeys, Mcp } from "./mcp.tsx";
 import { Sections } from "./sections.tsx";
 
@@ -46,7 +46,7 @@ export function SettingsScreen({ status }: { status: Status }) {
         {tab === "workspace" && <Workspace status={status} />}
         {tab === "members" && <Members status={status} />}
         {tab === "mcp" && <Mcp />}
-        {tab === "import" && <><ImportFromOutline /><ImportFiles /></>}
+        {tab === "import" && <Import />}
       </div>
     </Screen>
   );

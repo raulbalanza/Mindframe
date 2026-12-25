@@ -1,6 +1,8 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { ArrowLeft, ChevronRight } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, useSearchParams } from "react-router";
+import type { ImportResult } from "../../../server/imports/write.ts";
 import { useImport } from "../lib/actions.ts";
 import { api, errorText, queryClient, sendBackup } from "../lib/api.ts";
 import { usePlaces, usePrivateSpace, useSections } from "../lib/session.tsx";
@@ -13,8 +15,39 @@ type Choice = "private" | "workspace" | "skip";
 const CHOICES: [Choice, string, string][] = [
   ["private", "Keep them private", "Only you can see them, until you share them."],
   ["workspace", "Open them to the workspace", "Every member can read and edit them, in the section chosen above."],
-  ["skip", "Leave them out", "The result lists what was left out."],
+  ["skip", "Leave them out", "The result says what was left out."],
 ];
+
+type Source = "notion" | "outline";
+const SOURCES: Record<Source, { name: string; hint: string; file: string; steps: ReactNode[]; secrets: string; about: string; after: string }> = {
+  notion: {
+    name: "Notion",
+    hint: "Pages, databases and files from an HTML export.",
+    file: "export",
+    steps: [
+      "Invite your team here first, with the same names as in Notion. People are matched by their name, and only while importing.",
+      <>In Notion, open <b>Settings, General</b> and choose <b>Export all workspace content</b>. For a part of it, use <b>Export</b> in the menu of a page, with its subpages.</>,
+      <>Choose <b>HTML</b> as the format and <b>Everything</b> as the content. Leave comments out.</>,
+      "Choose the zip file you get here, without unpacking it.",
+    ],
+    secrets: "Private pages",
+    about: "Notion exports them in a folder called “Private & Shared”. All other pages can be seen by everybody who can see the section you chose, also those of closed teamspaces.",
+    after: "Teamspaces become pages, with their pages below them. Views, comments and old versions are not part of the import.",
+  },
+  outline: {
+    name: "Outline",
+    hint: "Collections, documents and attachments from a JSON export.",
+    file: "backup",
+    steps: [
+      "Invite your team here first. Pages and mentions are matched to people by their email address, and only while importing.",
+      <>In Outline, open <b>Settings, Export</b> and export the workspace as <b>JSON</b>. Include attachments, and private collections if you want them.</>,
+      "Choose the zip file you get, without unpacking it.",
+    ],
+    secrets: "Private collections",
+    about: "In Outline, these have “No access” as their default. The export does not say who was invited to them.",
+    after: "Every collection becomes a page, with its documents below it. Comments and old versions are not part of an Outline export.",
+  },
+};
 
 function SectionSelect({ value, disabled, onChange }: { value: string | undefined; disabled?: boolean; onChange: (id: string) => void }) {
   const places = usePlaces();
@@ -28,7 +61,77 @@ function SectionSelect({ value, disabled, onChange }: { value: string | undefine
   );
 }
 
-export function ImportFiles() {
+/** First the choice of where to import from, then what that needs. It is in the address, so that the browser can go back. */
+export function Import() {
+  const [params, setParams] = useSearchParams();
+  const from = params.get("from");
+  const { data: status } = useImportStatus();
+  const running = status?.state === "running" ? status.source : null;
+  // An import goes on when the person leaves. Coming back leads to it.
+  useEffect(() => {
+    if (!from && running) setParams({ from: running }, { replace: true });
+  }, [from, running, setParams]);
+  if (!from) {
+    const methods = [...Object.entries(SOURCES).map(([id, { name, hint }]) => [id, name, hint] as const), ["files", "Markdown or CSV files", "Files from your computer, which become pages and databases."] as const];
+    return (
+      <>
+        <section>
+          <h2 id="import-methods">Where do you want to import from?</h2>
+          <ul className="methods" aria-labelledby="import-methods">
+            {methods.map(([id, name, hint]) => (
+              <li key={id}>
+                <Link to={`?from=${id}`}>
+                  <span>{name}<small className="hint">{hint}</small></span>
+                  <ChevronRight size={17} aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+        {status?.state === "done" && <Imported result={status.result} />}
+      </>
+    );
+  }
+  return (
+    <>
+      <div className="back"><Link to="?"><ArrowLeft size={15} aria-hidden /> All ways to import</Link></div>
+      {from === "notion" || from === "outline" ? <ImportBackup key={from} source={from} /> : <ImportFiles />}
+    </>
+  );
+}
+
+function useImportStatus() {
+  return useQuery({ ...api.imports.status.queryOptions(), refetchInterval: ({ state }) => (state.data?.state === "running" ? 700 : false) });
+}
+
+function Imported({ result }: { result: ImportResult }) {
+  return (
+    <section>
+      <h2>Imported {pagesText(result.pages)}{result.files > 0 && ` and ${result.files === 1 ? "1 file" : `${number(result.files)} files`}`}</h2>
+      <ul className="imported">
+        {result.top.map((page) => (
+          <li key={page.id}>
+            <Link to={`/p/${page.id}`}>
+              <PageIcon page={page} />
+              <span>{page.title || "Untitled"}</span>
+            </Link>
+            <small className="hint">{page.pages === 0 ? "nothing inside" : `${pagesText(page.pages)} inside`}{page.private && ", private"}</small>
+          </li>
+        ))}
+      </ul>
+      {result.notes.length > 0 && (
+        <>
+          <p>Some things need your attention:</p>
+          <ul className="notes">
+            {result.notes.map((note) => <li key={note}>{note}</li>)}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+function ImportFiles() {
   const importFiles = useImport();
   const places = usePlaces();
   const [picked, setPicked] = useState<string | null>(null);
@@ -43,7 +146,8 @@ export function ImportFiles() {
   );
 }
 
-export function ImportFromOutline() {
+function ImportBackup({ source }: { source: Source }) {
+  const texts = SOURCES[source];
   const privateSpace = usePrivateSpace();
   const sections = useSections();
   const [target, setTarget] = useState<string | null>(null);
@@ -54,18 +158,17 @@ export function ImportFromOutline() {
   // The one that shows nothing to anybody new.
   const choice = choices.find(([entry]) => entry === picked)?.[0] ?? choices.find(([entry]) => entry !== "workspace")![0];
   const [sent, setSent] = useState(0);
-  const options = api.imports.status.queryOptions();
-  const { data: status } = useQuery({ ...options, refetchInterval: ({ state }) => (state.data?.state === "running" ? 700 : false) });
+  const { data: status } = useImportStatus();
   const upload = useMutation({
     mutationFn: (file: File) => {
       setSent(0);
-      return sendBackup(file, { private: choice, section: section ?? "workspace" }, setSent);
+      return sendBackup(source, file, { private: choice, section: section ?? "workspace" }, setSent);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: options.queryKey }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: api.imports.status.queryKey() }),
     meta: { quiet: true },
   });
   const running = status?.state === "running";
-  const finished = status?.state === "done";
+  const finished = status?.state === "done" && status.source === source;
   useEffect(() => {
     if (finished) void queryClient.invalidateQueries({ queryKey: api.pages.tree.queryKey() });
   }, [finished]);
@@ -78,11 +181,11 @@ export function ImportFromOutline() {
   }, [upload.isPending]);
 
   let step: { label: string; share?: number } | null = null;
-  if (upload.isPending) step = sent < 1 ? { label: "Sending the backup. Keep this tab open.", share: sent } : { label: "Reading the backup" };
+  if (upload.isPending) step = sent < 1 ? { label: `Sending the ${texts.file}. Keep this tab open.`, share: sent } : { label: `Reading the ${texts.file}` };
   else if (running) {
     const { phase, done, total } = status;
     const share = total ? done / total : undefined;
-    if (phase === "pages") step = { label: total ? `Converting pages: ${number(done)} of ${number(total)}` : "Reading the backup", share };
+    if (phase === "pages") step = { label: total ? `Converting pages: ${number(done)} of ${number(total)}` : `Reading the ${texts.file}`, share };
     else if (phase === "files") step = { label: `Storing files: ${number(done)} of ${number(total)}`, share };
     else step = { label: "Saving everything" };
   }
@@ -90,20 +193,18 @@ export function ImportFromOutline() {
   return (
     <>
       <section>
-        <h2>Import from Outline</h2>
+        <h2>Import from {texts.name}</h2>
         <ol className="steps">
-          <li>Invite your team here first. Pages and mentions are matched to people by their email address, and only while importing.</li>
-          <li>In Outline, open <b>Settings, Export</b> and export the workspace as <b>JSON</b>. Include attachments, and private collections if you want them.</li>
-          <li>Choose the zip file you get, without unpacking it.</li>
+          {texts.steps.map((text, index) => <li key={index}>{text}</li>)}
         </ol>
         <SectionSelect value={section} disabled={!!step} onChange={setTarget} />
         {section === "private" && <p className="hint">Only you can see the imported pages, until you share them or move them to another section.</p>}
         <fieldset className="choices" disabled={!!step}>
-          <legend>Private collections</legend>
-          <p className="hint">In Outline, these have “No access” as their default. The export does not say who was invited to them.</p>
+          <legend>{texts.secrets}</legend>
+          <p className="hint">{texts.about}</p>
           {choices.map(([value, label, hint]) => (
             <label key={value}>
-              <input type="radio" name="private-collections" value={value} checked={choice === value} onChange={() => setPicked(value)} />
+              <input type="radio" name="private-pages" value={value} checked={choice === value} onChange={() => setPicked(value)} />
               <span>{label}<small className="hint">{hint}</small></span>
             </label>
           ))}
@@ -115,7 +216,7 @@ export function ImportFromOutline() {
           </div>
         ) : (
           <label className="button primary">
-            Choose the backup
+            Choose the {texts.file}
             <input
               type="file"
               className="sr-only"
@@ -129,33 +230,10 @@ export function ImportFromOutline() {
           </label>
         )}
         {!step && upload.isError && <p className="error" role="alert">{errorText(upload.error)}</p>}
-        {!step && !upload.isError && status?.state === "failed" && <p className="error" role="alert">{status.message}</p>}
-        <p className="hint">Every collection becomes a page, with its documents below it. Comments and old versions are not part of an Outline export.</p>
+        {!step && !upload.isError && status?.state === "failed" && status.source === source && <p className="error" role="alert">{status.message}</p>}
+        <p className="hint">{texts.after}</p>
       </section>
-      {!step && !upload.isError && finished && (
-        <section>
-          <h2>Imported {pagesText(status.result.pages)}{status.result.files > 0 && ` and ${status.result.files === 1 ? "1 file" : `${number(status.result.files)} files`}`}</h2>
-          <ul className="imported">
-            {status.result.collections.map((page) => (
-              <li key={page.id}>
-                <Link to={`/p/${page.id}`}>
-                  <PageIcon page={{ ...page, kind: "page" }} />
-                  <span>{page.title || "Untitled"}</span>
-                </Link>
-                <small className="hint">{page.pages === 0 ? "empty" : pagesText(page.pages)}{page.private && ", private"}</small>
-              </li>
-            ))}
-          </ul>
-          {status.result.notes.length > 0 && (
-            <>
-              <p>Some things need your attention:</p>
-              <ul className="notes">
-                {status.result.notes.map((note) => <li key={note}>{note}</li>)}
-              </ul>
-            </>
-          )}
-        </section>
-      )}
+      {!step && !upload.isError && finished && <Imported result={status.result} />}
     </>
   );
 }

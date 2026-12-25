@@ -35,7 +35,7 @@ test("turn private pages off and on", async ({ page, browser }) => {
     await expect(gus.getByRole("heading", { name: /Gustav/ })).toBeVisible();
     await expect(gus.getByRole("button", { name: "New page" })).toHaveCount(0);
     await expect(gus.locator(".profile-button")).toHaveText(/Gustav/);
-    await page.goto("/settings/import");
+    await page.goto("/settings/import?from=outline");
     await expect(page.getByRole("radio", { name: "Leave them out" })).toBeChecked();
     await expect(page.getByRole("radio", { name: "Keep them private" })).toHaveCount(0);
   } finally {
@@ -199,13 +199,14 @@ test("divide the sidebar into sections, and import into one", async ({ page, bro
   const [chooser] = await Promise.all([bob.waitForEvent("filechooser"), bob.getByRole("menuitem", { name: "Team", exact: true }).click()]);
   await chooser.setFiles({ name: "Holidays.md", mimeType: "text/markdown", buffer: Buffer.from("Take some.") });
   await expect(section(page, "Team").getByRole("link", { name: "Holidays" })).toBeVisible();
-  await page.goto("/settings/import");
+  await page.goto("/settings/import?from=files");
   const target = page.getByRole("combobox", { name: "Import into the section" });
-  await expect(target.first().locator("option:checked")).toHaveText("Workspace");
-  await expect(target.last().locator("option:checked")).toHaveText("Private (only you)");
-  await target.first().selectOption({ label: "Private (only you)" });
+  await expect(target.locator("option:checked")).toHaveText("Private (only you)");
+  await page.goto("/settings/import?from=outline");
+  await expect(target.locator("option:checked")).toHaveText("Workspace");
+  await target.selectOption({ label: "Private (only you)" });
   await expect(page.getByRole("radio", { name: "Open them to the workspace" })).toHaveCount(0);
-  await target.first().selectOption({ label: "Engineering" });
+  await target.selectOption({ label: "Engineering" });
   await page.screenshot({ path: "test-results/shots/sections-import.png", fullPage: true });
   await page.locator('input[type="file"]').setInputFiles("test/fixtures/outline-export.zip");
   await expect(page.getByRole("heading", { name: "Imported 9 pages and 4 files" })).toBeVisible();

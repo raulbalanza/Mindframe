@@ -57,7 +57,7 @@ describe("a real export", () => {
   });
 
   test("collections and documents keep their order, nesting, icons, dates and authors", async () => {
-    expect(result.collections.map(({ title, icon, pages, private: hidden }) => [title, icon, pages, hidden])).toEqual([
+    expect(result.top.map(({ title, icon, pages, private: hidden }) => [title, icon, pages, hidden])).toEqual([
       ["Board / secret", null, 1, true],
       ["Policies", "🛡️", 1, false],
       ["Handbook", "📘", 4, false],
@@ -179,7 +179,7 @@ test("odd content does not stop the import", async () => {
       ),
     }),
   );
-  expect(result.collections[0]!.pages).toBe(5);
+  expect(result.top[0]!.pages).toBe(5);
   const tree = await ada.api.pages.tree.query();
   const page = (title: string) => tree.find((entry) => entry.title === title)!;
   expect(toMarkdown(await s.app.docs.read(page("Unknown").id))).toContain("still here");
@@ -217,7 +217,7 @@ describe("private collections", () => {
 
   test("stay private unless something else is chosen", async () => {
     for (const choice of [undefined, "private"]) {
-      expect((await bring(backup, choice)).collections.find((entry) => entry.title === "Closed shelf")?.private).toBe(true);
+      expect((await bring(backup, choice)).top.find((entry) => entry.title === "Closed shelf")?.private).toBe(true);
       expect(await titles(bob)).not.toContain("Closed shelf");
     }
     expect((await send(ada, backup, "everyone")).statusCode).toBe(400);
@@ -226,7 +226,7 @@ describe("private collections", () => {
   test("can be left out, and the result says so", async () => {
     const before = await titles(ada);
     const result = await bring(backup, "skip");
-    expect(result.collections.map((entry) => entry.title)).toEqual(["Open shelf"]);
+    expect(result.top.map((entry) => entry.title)).toEqual(["Open shelf"]);
     expect(result.notes.join("\n")).toContain("1 private collection was left out, as you chose: “Closed shelf”.");
     expect(result.notes.join("\n")).toMatch(/1 link leads to something that was left out.*“Pointer”/);
     expect((await titles(ada)).length).toBe(before.length + 2);
@@ -234,7 +234,7 @@ describe("private collections", () => {
 
   test("can be opened to the workspace", async () => {
     const result = await bring(backup, "workspace");
-    const shelf = result.collections.find((entry) => entry.title === "Closed shelf")!;
+    const shelf = result.top.find((entry) => entry.title === "Closed shelf")!;
     expect(shelf.private).toBe(false);
     expect(await titles(bob)).toEqual(expect.arrayContaining(["Closed shelf", "Pay table"]));
     expect((await bob.api.pages.get.query({ id: shelf.id })).level).toBe("edit");
@@ -246,7 +246,7 @@ describe("private collections", () => {
       const found = (await who.api.pages.tree.query()).find((entry) => entry.id === page);
       return found && (found.sectionId ?? found.section);
     };
-    const named = (result: Awaited<ReturnType<typeof bring>>, title: string) => result.collections.find((entry) => entry.title === title)!.id;
+    const named = (result: Awaited<ReturnType<typeof bring>>, title: string) => result.top.find((entry) => entry.title === title)!.id;
 
     const open = await bring(backup, "private", id);
     expect([await placeOf(ada, named(open, "Open shelf")), await placeOf(bob, named(open, "Open shelf"))]).toEqual([id, id]);
@@ -254,7 +254,7 @@ describe("private collections", () => {
     expect(await placeOf(bob, named(await bring(backup, "workspace", id), "Closed shelf"))).toBe(id);
 
     const hidden = await bring(backup, "private", "private");
-    expect(hidden.collections.map((entry) => entry.private)).toEqual([true, true]);
+    expect(hidden.top.map((entry) => entry.private)).toEqual([true, true]);
     expect([await placeOf(ada, named(hidden, "Open shelf")), await placeOf(bob, named(hidden, "Open shelf"))]).toEqual(["private", undefined]);
 
     expect((await send(ada, backup, "workspace", "private")).statusCode).toBe(400);
@@ -267,7 +267,7 @@ describe("private collections", () => {
     try {
       const refused = await send(ada, backup, "private");
       expect([refused.statusCode, refused.body]).toEqual([400, expect.stringContaining("turned off")]);
-      expect((await bring(backup)).collections.map((entry) => entry.title)).toEqual(["Open shelf"]);
+      expect((await bring(backup)).top.map((entry) => entry.title)).toEqual(["Open shelf"]);
     } finally {
       await ada.api.members.updateWorkspace.mutate({ privateSpace: true });
     }

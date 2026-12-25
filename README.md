@@ -14,7 +14,7 @@ A self-hosted workspace for documents, wikis and databases. One deployment is on
 - **Sharing:** pages are open to the workspace, private, shared with chosen people or guests, or public through a link.
 - **AI assistants** and other apps can read and write the sections you choose, over [MCP](#connect-apps-over-mcp).
 - **Your look:** give the workspace its own name and icon, an uploaded image or an emoji, in **Workspace settings**.
-- **Your data:** import Markdown and CSV, export any page with everything below it as a zip.
+- **Your data:** import from Notion, Outline, Markdown and CSV, export any page with everything below it as a zip.
 - **Sign-in** with accounts kept in Mindframe, with OpenID Connect (such as Keycloak), or both.
 
 ## Run it
@@ -57,11 +57,35 @@ Save the Postgres database (`docker compose exec postgres pg_dump -U mindframe m
 
 Run one instance of the app. Live editing keeps open documents in memory, so two instances side by side would not see each other's changes.
 
+## Move from Notion
+
+1. Set up Mindframe and invite your team, with the same names as in Notion. The export has no email addresses, so people are matched by name, and only during the import. When two accounts share a name, neither is used.
+2. In Notion, go to **Settings, General** and choose **Export all workspace content**. To move only a part, use **Export** in the menu of a page, with its subpages.
+3. Choose **HTML** as the format and **Everything** as the content. *Markdown & CSV* leaves out too much to be imported. Leave comments out, because they are not imported.
+4. In Mindframe, an administrator opens **Workspace settings, Import** from the menu at the top left, chooses **Notion**, the section to import into and what happens to private pages, and chooses the zip file as it is.
+
+| In Notion | In Mindframe |
+|---|---|
+| Teamspaces | A page at the top level for each, with its pages below it. When there is only one, its pages go to the top level |
+| Pages in “Private & Shared” | Your choice: private to the person who imports them (the default), open to the workspace, or left out |
+| All other pages, also those of closed teamspaces | Open to everybody who can see the section. The export does not say who had access |
+| Text, colors, lists, toggles, callouts, columns, tables, code, equations, embeds, links between pages | The same. Heading 4 becomes heading 3, and more than four columns become several rows |
+| Images, files and covers | Kept in Mindframe |
+| Databases | Databases with a table view. Linked views show the original database. Other views, filters and sorts are not in the export |
+| Properties | The same type, when all values fit it. Otherwise the property becomes text, so that nothing gets lost |
+| Formulas and rollups | Their last result |
+| Files in properties | At the end of the page of their row |
+| Icons | Emoji only |
+| Times | Read in the time zone of the browser that imports |
+| Comments, old versions, authors of pages, share links, buttons | Not imported |
+
+The import adds everything or nothing, and tells you at the end what needs attention. Importing again adds a second copy. The limit for the size of the file is the same as for Outline.
+
 ## Move from Outline
 
 1. Set up Mindframe and invite your team. Authors and mentions are matched to people by email address, and only during the import.
 2. In Outline, go to **Settings, Export** and export the workspace as **JSON**, with attachments. Tick private collections if you want them.
-3. In Mindframe, an administrator opens **Workspace settings, Import** from the menu at the top left, chooses the section to import into and what happens to private collections, and chooses the zip file. In the section **Private**, only the person who imports sees the result.
+3. In Mindframe, an administrator opens **Workspace settings, Import** from the menu at the top left, chooses **Outline**, the section to import into and what happens to private collections, and chooses the zip file. In the section **Private**, only the person who imports sees the result.
 
 | In Outline | In Mindframe |
 |---|---|

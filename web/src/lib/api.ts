@@ -71,10 +71,10 @@ export async function uploadFile(file: File, pageId?: string): Promise<{ id: str
 }
 
 /** Send a backup. Unlike fetch, this can tell how much has been sent. */
-export function sendBackup(file: File, choices: { private: string; section: string }, onProgress: (share: number) => void): Promise<void> {
+export function sendBackup(source: string, file: File, choices: { private: string; section: string }, onProgress: (share: number) => void): Promise<void> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
-    request.open("POST", `/import/outline?${new URLSearchParams(choices)}`);
+    request.open("POST", `/import/${source}?${new URLSearchParams({ ...choices, zone: Intl.DateTimeFormat().resolvedOptions().timeZone })}`);
     request.upload.onprogress = (event) => event.lengthComputable && onProgress(event.loaded / event.total);
     request.onerror = () => reject(new ExplainedError("The connection broke off. Try again."));
     request.onload = () => {

@@ -149,8 +149,8 @@ test("drag a table row to a new place", async ({ page }) => {
 });
 
 test("import Markdown from the workspace settings", async ({ page }) => {
-  await page.goto("/settings/import");
-  await page.getByRole("heading", { name: "Import Markdown or CSV" }).scrollIntoViewIfNeeded();
+  await page.goto("/settings/import?from=files");
+  await expect(page.getByRole("heading", { name: "Import Markdown or CSV" })).toBeVisible();
   await page.screenshot({ path: "test-results/shots/import-files.png" });
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "Choose files" }).click()]);
   await chooser.setFiles({ name: "Tea.md", mimeType: "text/markdown", buffer: Buffer.from("# Tea\n\nThree minutes.\n") });

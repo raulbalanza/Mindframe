@@ -23,7 +23,7 @@ import { createMailer } from "./lib/mail.ts";
 import { RateLimiter } from "./lib/rate-limit.ts";
 import { createStorage, removeFiles } from "./lib/storage.ts";
 import { registerMcp } from "./mcp/index.ts";
-import { Importer, registerOutlineImport } from "./outline/index.ts";
+import { Importer, registerImports } from "./imports/index.ts";
 import { destroyPages } from "./pages.ts";
 import { appRouter, type AppRouter } from "./routers/index.ts";
 import { createContext } from "./trpc.ts";
@@ -122,7 +122,7 @@ export async function createServer(env: Env, options: { logger?: boolean; connec
   app.oidc.register(server);
   registerFiles(server, app);
   registerExport(server, app);
-  registerOutlineImport(server, app);
+  registerImports(server, app);
   registerMcp(server, app);
   server.get("/health", async (_request, reply) => {
     try {
