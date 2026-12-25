@@ -14,7 +14,7 @@ export type Me = NonNullable<Outputs["auth"]["status"]["user"]>;
 
 export const errorCode = (error: unknown) => (error instanceof TRPCClientError ? (error.data?.code as string | undefined) : undefined);
 /** An error whose message is meant for people. */
-class ExplainedError extends Error {}
+export class ExplainedError extends Error {}
 export const errorText = (error: unknown) => {
   if (error instanceof ExplainedError) return error.message;
   if (error instanceof TRPCClientError && error.data) return error.message;

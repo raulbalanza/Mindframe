@@ -32,6 +32,7 @@ export function plainText(node: JsonNode): string {
   walk(node, (child) => {
     if (INLINE_PARENTS.has(child.type)) lines.push(inline(child));
     if (child.type === "imageBlock" && child.attrs?.caption) lines.push(String(child.attrs.caption));
+    if (child.type === "drawing") lines.push(String(child.attrs?.caption ?? ""), String(child.attrs?.text ?? ""));
     if (child.type === "fileBlock") lines.push(String(child.attrs?.name ?? ""));
     if (child.type === "blockMath") lines.push(String(child.attrs?.latex ?? ""));
   });

@@ -10,7 +10,7 @@ import { toast } from "../ui/toast.tsx";
  * Where something goes once it is uploaded: at a block, found again by its id. Positions would not do,
  * because edits by other people replace the document while the upload is running.
  */
-type Place = { block: string } | "start" | "end";
+export type Place = { block: string } | "start" | "end";
 
 interface Waiting {
   key: string;
@@ -29,7 +29,7 @@ function placeAt($position: ResolvedPos): Place {
 }
 
 /** The nearest position to a place where these blocks may stand. */
-function positionOf(state: EditorState, place: Place, blocks: readonly Node[]): number {
+export function positionOf(state: EditorState, place: Place, blocks: readonly Node[]): number {
   const { doc } = state;
   if (place === "start") return 0;
   let found: { node: Node; position: number } | undefined;

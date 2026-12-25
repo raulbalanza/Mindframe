@@ -55,6 +55,10 @@
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
+/* light-dark() is for colors only. */
+:root { --drawing-filter: none; }
+:root[data-theme="dark"] { --drawing-filter: invert(93%) hue-rotate(180deg); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) { --drawing-filter: invert(93%) hue-rotate(180deg); } }
 
 [data-ink="gray"], .tag[data-color="gray"] { color: var(--gray); }
 [data-ink="clay"], .tag[data-color="clay"] { color: var(--clay); }

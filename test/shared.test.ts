@@ -133,6 +133,13 @@ describe("markdown", () => {
   });
 });
 
+test("drawings are pictures in Markdown, and their words can be found", () => {
+  const drawing = { type: "drawing", attrs: { fileid: "f1", caption: "Ground floor", text: "Kitchen\nHall", photos: null } };
+  const doc = { type: "doc", content: [drawing, { type: "drawing", attrs: { fileid: null, caption: "", text: "" } }] };
+  expect(plainText(doc)).toBe("Ground floor\nKitchen\nHall");
+  expect(toMarkdown(doc).trim()).toBe("![Ground floor](/files/f1)");
+});
+
 describe("helpers", () => {
   test("urls", () => {
     expect(safeUrl("javascript:alert(1)")).toBeNull();

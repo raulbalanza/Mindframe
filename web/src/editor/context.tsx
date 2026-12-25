@@ -38,6 +38,15 @@ export interface DocScope {
 export const DocScopeContext = createContext<DocScope>({ pageId: "", editable: false });
 export const useDocScope = () => use(DocScopeContext);
 
+export interface DrawingRequest {
+  /** The id of the block. */
+  block: string;
+  fileid: string | null;
+  edit: boolean;
+}
+/** Opens a drawing on the whole screen. Null where that is not possible: on public pages and in old versions. */
+export const DrawingContext = createContext<((request: DrawingRequest) => void) | null>(null);
+
 export function useFileUrl() {
   const { shared } = useDocScope();
   return (fileId: string, download = false) => {

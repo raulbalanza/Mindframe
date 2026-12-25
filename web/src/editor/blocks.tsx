@@ -4,9 +4,9 @@ import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, useEditorState
 import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
 import { BlockMath, InlineMath } from "@tiptap/extension-mathematics";
 import katex from "katex";
-import { Check, Copy, Download, FileText, Frame, ImagePlus } from "lucide-react";
+import { Check, Copy, Download, FileText, Frame, ImagePlus, Maximize2, Pencil, Shapes } from "lucide-react";
 import { common, createLowlight } from "lowlight";
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, use, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import * as schema from "../../../shared/editor/schema.ts";
 import { COLORS } from "../../../shared/colors.ts";
@@ -18,12 +18,31 @@ import { copyText, EmojiPicker, IconButton, PageIcon, Popover, Swatches } from "
 import { toast } from "../ui/toast.tsx";
 import { pickFile } from "./commands.ts";
 import { pastedFiles } from "./files.ts";
-import { useDocScope, useFileUrl, useLinkedPage, usePageHref } from "./context.tsx";
+import { DrawingContext, useDocScope, useFileUrl, useLinkedPage, usePageHref } from "./context.tsx";
 
 const DatabaseBlockView = lazy(() => import("../database/inline.tsx"));
 
+/** Lets people click into the fields inside a block, and select text there, like in any other field. */
+function enterField(event: React.PointerEvent) {
+  const field = event.target as HTMLElement;
+  if (!field.matches("input, textarea")) return;
+  // Chrome does not focus a field that is part of the selection, which it is while its block is selected.
+  field.focus({ preventScroll: true });
+  // Moving over the text would drag the block instead.
+  const block = field.closest<HTMLElement>("[draggable=true]");
+  if (!block) return;
+  block.draggable = false;
+  const stop = () => {
+    block.draggable = true;
+    window.removeEventListener("pointerup", stop);
+    window.removeEventListener("pointercancel", stop);
+  };
+  window.addEventListener("pointerup", stop);
+  window.addEventListener("pointercancel", stop);
+}
+
 const Block = ({ children, ...props }: { children?: ReactNode; className?: string; "data-id"?: string }) => (
-  <NodeViewWrapper {...props} contentEditable={false}>
+  <NodeViewWrapper {...props} contentEditable={false} onPointerDownCapture={enterField}>
     {children}
   </NodeViewWrapper>
 );
@@ -77,9 +96,7 @@ function ImageView({ node, updateAttributes, editor, selected }: NodeViewProps) 
   const { fileid, url, width, caption } = node.attrs as { fileid: string | null; url: string | null; width: number | null; caption: string };
   const { pageId } = useDocScope();
   const fileUrl = useFileUrl();
-  const [draft, setDraft] = useState<number | null>(null);
   const [address, setAddress] = useState("");
-  const box = useRef<HTMLDivElement>(null);
   const upload = useMutation({
     mutationFn: (file: File) => uploadFile(file, pageId),
     onSuccess: ({ id }) => updateAttributes({ fileid: id, url: null }),
@@ -111,6 +128,44 @@ function ImageView({ node, updateAttributes, editor, selected }: NodeViewProps) 
       </Block>
     );
   }
+  return <Picture source={source} width={width} caption={caption} selected={selected} editable={editor.isEditable} onChange={updateAttributes} />;
+}
+
+function CaptionField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  // The page takes a moment to give back what was typed. Waiting for it would send the cursor to the end.
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  return (
+    <input
+      className="caption"
+      placeholder="Add a caption"
+      aria-label="Caption"
+      value={draft}
+      onChange={(event) => {
+        setDraft(event.target.value);
+        onChange(event.target.value);
+      }}
+    />
+  );
+}
+
+interface PictureProps {
+  source: string;
+  width: number | null;
+  caption: string;
+  selected: boolean;
+  editable: boolean;
+  onChange: (change: { width?: number | null; caption?: string }) => void;
+  className?: string;
+  alt?: string;
+  /** Shown on top of the picture. */
+  children?: ReactNode;
+}
+
+/** A picture with a caption, which can be made smaller by its sides. */
+function Picture({ source, width, caption, selected, editable, onChange, className = "", alt = caption, children }: PictureProps) {
+  const [draft, setDraft] = useState<number | null>(null);
+  const box = useRef<HTMLDivElement>(null);
   const resize = (event: React.PointerEvent, side: 1 | -1) => {
     event.preventDefault();
     const start = event.clientX;
@@ -122,28 +177,54 @@ function ImageView({ node, updateAttributes, editor, selected }: NodeViewProps) 
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", stop);
       setDraft(null);
-      updateAttributes({ width: next >= limit - 4 ? null : next });
+      onChange({ width: next >= limit - 4 ? null : next });
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", stop);
   };
   return (
-    <Block className={`block-image ${selected ? "selected" : ""}`}>
+    <Block className={`block-image ${className} ${selected ? "selected" : ""}`}>
       <div className="box" ref={box} style={{ width: draft ?? width ?? undefined }}>
-        <img src={source} alt={caption} draggable={false} />
-        {editor.isEditable && (
+        <img src={source} alt={alt} draggable={false} />
+        {children}
+        {editable && (
           <>
             <span className="resize left" onPointerDown={(event) => resize(event, -1)} />
             <span className="resize right" onPointerDown={(event) => resize(event, 1)} />
           </>
         )}
       </div>
-      {editor.isEditable ? (
-        <input className="caption" placeholder="Add a caption" aria-label="Caption" value={caption} onChange={(event) => updateAttributes({ caption: event.target.value })} />
+      {editable ? (
+        <CaptionField value={caption} onChange={(next) => onChange({ caption: next })} />
       ) : (
         caption && <p className="caption">{caption}</p>
       )}
     </Block>
+  );
+}
+
+function DrawingView({ node, updateAttributes, editor, selected }: NodeViewProps) {
+  const { id, fileid, width, caption, text, photos } = node.attrs as { id: string; fileid: string | null; width: number | null; caption: string; text: string; photos: unknown };
+  const fileUrl = useFileUrl();
+  const open = use(DrawingContext);
+  if (!fileid) {
+    if (!editor.isEditable || !open) return <Block />;
+    return (
+      <Block className="block-empty">
+        <Shapes size={18} strokeWidth={1.75} />
+        <button type="button" className="button" onClick={() => open({ block: id, fileid, edit: true })}>Start drawing</button>
+      </Block>
+    );
+  }
+  return (
+    <Picture className={`drawing ${photos ? "photos" : ""}`} source={fileUrl(fileid)} width={width} caption={caption} alt={caption || text || "Drawing"} selected={selected} editable={editor.isEditable} onChange={updateAttributes}>
+      {open && (
+        <span className="picture-tools">
+          {editor.isEditable && <button type="button" className="button" onClick={() => open({ block: id, fileid, edit: true })}><Pencil size={14} />Edit drawing</button>}
+          <button type="button" className="button" aria-label="View on the whole screen" onClick={() => open({ block: id, fileid, edit: false })}><Maximize2 size={14} /></button>
+        </span>
+      )}
+    </Picture>
   );
 }
 
@@ -366,6 +447,10 @@ export const blockViews = [
   schema.ImageBlock.extend({
     addNodeView: () =>
       ReactNodeViewRenderer(ImageView, { stopEvent: ({ event }) => (event.target as HTMLElement).matches?.("input, button, .resize") && !/^(drag|drop)/.test(event.type) }),
+  }),
+  schema.Drawing.extend({
+    addNodeView: () =>
+      ReactNodeViewRenderer(DrawingView, { stopEvent: ({ event }) => !!(event.target as HTMLElement).closest?.("input, button, .resize") && !/^(drag|drop)/.test(event.type) }),
   }),
   schema.Embed.extend({ addNodeView: () => ReactNodeViewRenderer(EmbedView, own) }),
   schema.TableOfContents.extend({ addNodeView: () => ReactNodeViewRenderer(ContentsView, own) }),

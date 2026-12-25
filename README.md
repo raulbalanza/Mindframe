@@ -7,6 +7,7 @@ A self-hosted workspace for documents, wikis and databases, in the spirit of Not
 - **Pages** nest without limit and hold headings, lists, to-dos, toggles, callouts, columns, tables, code, equations, images, files, embeds and links to other pages. Type `/` to add a block, `@` to mention, or write Markdown.
 - **Databases** show the same rows as a table, board, list, gallery or calendar, with filters, sorts, column totals and relations. Each row is a page.
 - **Files:** paste or drop images and files into a page. They are kept in [Garage](https://garagehq.deuxfleurs.fr).
+- **Drawings:** type `/drawing` to draw with [Excalidraw](https://excalidraw.com) on the whole screen. **Done** saves the drawing, and the page shows it as a picture that only **Edit drawing** opens for changes. If two people change the same drawing at once, both versions are kept.
 - **Together:** live editing with cursors, comments on selected text, mentions, an inbox and version history.
 - **Sharing:** pages are open to the workspace, private, shared with chosen people or guests, or public through a link.
 - **Your data:** import Markdown and CSV, export any page with everything below it as a zip.

@@ -177,3 +177,54 @@ test("large files arrive whole, in parts too, and the limit holds", async ({ pag
   expect(tooBig.response.status()).toBe(413);
   expect(await tooBig.response.json()).toEqual({ message: "Files can be up to 20 MB." });
 });
+
+test("write and select text in the caption of an image", async ({ page }) => {
+  await newPage(page, "Captions");
+  await page.keyboard.type("Before");
+  await page.keyboard.press("Enter");
+  await copyPicture(page);
+  await page.keyboard.press(PASTE);
+  const image = body(page).locator(".block-image img");
+  const caption = body(page).getByLabel("Caption");
+  const selected = () => caption.evaluate((field: HTMLInputElement) => (document.activeElement === field ? field.value.slice(field.selectionStart!, field.selectionEnd!) : null));
+  await caption.click();
+  await page.keyboard.type("A teal picture");
+
+  // The cursor stays where it is while writing in the middle.
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.type(" very", { delay: 30 });
+  await expect(caption).toHaveValue("A very teal picture");
+
+  // With the image selected, the cursor in its caption can be seen.
+  await image.click();
+  await expect(body(page).locator(".block-image.selected")).toHaveCount(1);
+  await caption.click();
+  await expect(caption).toBeFocused();
+  await expect(caption).toHaveCSS("caret-color", await caption.evaluate((field) => getComputedStyle(field).color));
+
+  // Dragging over the text selects it, and leaves the image where it is.
+  const box = (await caption.boundingBox())!;
+  const middle = box.x + box.width / 2;
+  await page.mouse.move(middle + 100, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(middle - 100, box.y + box.height / 2, { steps: 8 });
+  await page.mouse.up();
+  expect(await selected()).toBe("A very teal picture");
+  await page.screenshot({ path: "test-results/shots/caption.png" });
+  await page.keyboard.type("Teal");
+  await expect(caption).toHaveValue("Teal");
+  await caption.dblclick();
+  expect(await selected()).toBe("Teal");
+
+  // The image itself can still be dragged.
+  await image.dragTo(body(page).getByText("Before"), { targetPosition: { x: 5, y: 2 } });
+  await expect.poll(() => outline(page).then((all) => all.slice(0, 2))).toEqual(["image", "Before"]);
+  await expect(caption).toHaveValue("Teal");
+
+  // And the cursor goes back to the text.
+  await body(page).getByText("Before").click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" and after");
+  await expect(body(page)).toContainText("Before and after");
+});

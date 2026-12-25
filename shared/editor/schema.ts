@@ -55,6 +55,16 @@ export const ImageBlock = atom("imageBlock", {
   width: numeric("width"),
   caption: data("caption", ""),
 });
+/** An Excalidraw drawing. The file is a picture (SVG) that has the drawing itself inside, so it can be edited again. */
+export const Drawing = atom("drawing", {
+  fileid: data("fileid"),
+  width: numeric("width"),
+  caption: data("caption", ""),
+  /** What is written in the drawing, for the search. */
+  text: data("text", ""),
+  /** Set when there are photos in it, whose colors must not be turned around in dark mode. */
+  photos: data("photos"),
+});
 export const Embed = atom("embed", { url: data("url"), height: numeric("height") });
 export const TableOfContents = atom("tableOfContents", {});
 
@@ -143,6 +153,7 @@ export const BLOCKS_WITH_ID = [
   "table",
   "columns",
   "imageBlock",
+  "drawing",
   "fileBlock",
   "embed",
   "databaseBlock",
@@ -192,6 +203,7 @@ export const schemaExtensions: Extensions = [
   DatabaseBlock,
   FileBlock,
   ImageBlock,
+  Drawing,
   Embed,
   TableOfContents,
   Callout,

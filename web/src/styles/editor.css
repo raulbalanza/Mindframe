@@ -69,11 +69,24 @@
 .block-image { margin: 10px 0; }
 .block-image .box { position: relative; max-width: 100%; margin: 0 auto; width: fit-content; }
 .block-image img { display: block; width: 100%; border-radius: 3px; }
-.block-image.selected .box { outline: 3px solid var(--pine); outline-offset: 2px; }
+/* While a block is selected the editor hides the text cursor, also in the fields inside its blocks. */
+.document .ProseMirror-hideselection :is(input, textarea) { caret-color: auto; }
+.document .ProseMirror-hideselection :is(input, textarea)::selection { background: light-dark(#c9e2d7, #35594b); }
+.block-image.selected:not(:has(.caption:focus)) .box { outline: 3px solid var(--pine); outline-offset: 2px; }
 .block-image .resize { position: absolute; top: 0; bottom: 0; width: 16px; cursor: ew-resize; touch-action: none; }
 .block-image .resize::after { content: ""; position: absolute; top: calc(50% - 22px); height: 44px; width: 5px; left: 5px; border-radius: 3px; background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35); opacity: 0; transition: opacity 0.12s; }
 .block-image .box:hover .resize::after { opacity: 1; }
 .block-image .left { left: 0; } .block-image .right { right: 0; }
+.picture-tools { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; opacity: 0; transition: opacity 0.12s; }
+.picture-tools .button { background: var(--raised); min-height: 28px; padding: 3px 9px; box-shadow: var(--float); }
+.block-image .box:hover .picture-tools, .picture-tools:focus-within { opacity: 1; }
+@media (hover: none) { .picture-tools { opacity: 1; } }
+.drawing .box { min-width: min(230px, 100%); min-height: 44px; }
+.drawing img { width: auto; max-width: 100%; margin: 0 auto; }
+.drawing .box[style*="width"] img { width: 100%; }
+/* Drawings are stored in light colors. This is how Excalidraw makes them dark, too. */
+.drawing:not(.photos) img { filter: var(--drawing-filter); }
+.drawing.photos img { background: #fff; }
 .block-image .caption { display: block; width: 100%; border: 0; background: none; outline: none; text-align: center; color: var(--ink-2); font-size: 14px; padding: 6px 0 2px; }
 .block-image input.caption:placeholder-shown { opacity: 0; }
 .block-image:hover input.caption, .block-image input.caption:focus { opacity: 1; }
@@ -109,7 +122,7 @@
 .mention.page a { display: inline-flex; align-items: baseline; gap: 3px; text-decoration: none; font-weight: 550; max-width: 100%; }
 .mention.page a > span:last-child { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
 .mention .page-icon svg { align-self: center; translate: 0 2px; }
-.document .ProseMirror-selectednode:not(.block-image) { outline: 2px solid var(--pine); outline-offset: 1px; border-radius: 4px; }
+.document .ProseMirror-selectednode:not(.block-image, :has(> .block-image)) { outline: 2px solid var(--pine); outline-offset: 1px; border-radius: 4px; }
 .document .is-empty::before { content: attr(data-placeholder); float: left; height: 0; color: var(--ink-3); pointer-events: none; }
 .document p.is-empty:not(.is-editor-empty):not(:focus)::before { opacity: 1; }
 
@@ -134,3 +147,10 @@
   .document div[data-block="columns"] { flex-direction: column; gap: 4px; }
   .block-handle { display: none; }
 }
+
+.drawing-screen { position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; background: var(--paper); }
+.drawing-screen > header { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); flex: none; }
+.drawing-screen > header strong { font: 600 15px var(--display); margin-right: auto; }
+.drawing-screen .canvas { flex: 1; min-height: 0; position: relative; }
+/* It leads to a website that would send people back to a page that cannot take the result. */
+.drawing-screen .library-menu-browse-button { display: none; }

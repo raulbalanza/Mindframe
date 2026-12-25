@@ -7,7 +7,7 @@ import { Placeholder } from "@tiptap/extensions";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import type { Extensions } from "@tiptap/core";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import * as Y from "yjs";
 import { colorFor } from "../../../shared/colors.ts";
@@ -20,6 +20,8 @@ import { useMe } from "../lib/session.tsx";
 import { blockViews } from "./blocks.tsx";
 import type { EditorActions } from "./commands.ts";
 import { anchorForSelection, CommentHighlights, showThreads, type Anchor, type AnchoredThread } from "./comments.ts";
+import { DrawingContext, type DrawingRequest } from "./context.tsx";
+import { DrawingScreen } from "./drawing.tsx";
 import { addFiles, pastedFiles, pasteWithImages, preparePastedHtml, Uploads } from "./files.ts";
 import { MentionMenu, SlashMenu } from "./menus.tsx";
 import { BlockHandle, TableTools, Toolbar } from "./toolbar.tsx";
@@ -131,7 +133,35 @@ export function LiveDocument(props: LiveProps) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [session]);
 
-  return session && ready ? <Editing key={`${pageId}:${props.editable}`} {...props} {...session} /> : <>{props.placeholder}</>;
+  // Drawings are edited out here, so that nothing that happens to the text or its block can close them.
+  const editor = useRef<Editor | null>(null);
+  const [drawing, setDrawing] = useState<DrawingRequest | null>(null);
+  const openDrawing = useCallback((request: DrawingRequest) => {
+    // An entry of its own, so that the back button leaves the drawing and not the page.
+    history.pushState(history.state, "");
+    setDrawing(request);
+  }, []);
+
+  return (
+    <DrawingContext value={openDrawing}>
+      {session && ready ? (
+        <Editing key={`${pageId}:${props.editable}`} {...props} {...session} onEditor={(next) => { editor.current = next; props.onEditor?.(next); }} />
+      ) : props.placeholder}
+      {drawing && (
+        <DrawingScreen
+          key={drawing.block}
+          pageId={pageId}
+          request={drawing}
+          editable={props.editable}
+          editor={editor}
+          onClose={() => {
+            setDrawing(null);
+            history.back();
+          }}
+        />
+      )}
+    </DrawingContext>
+  );
 }
 
 const LOOKS_LIKE_MARKDOWN = /^(#{1,3} |[-*+] |\d+\. |> |```|\|.+\|)|\*\*[^*\n]+\*\*|\[[^\]\n]+\]\(https?:/m;
@@ -140,11 +170,13 @@ function Editing({ pageId, editable, canComment, threads, activeThread, onOpenTh
   const me = useMe();
   const navigate = useNavigate();
   const create = useMutation(api.pages.create.mutationOptions());
+  const openDrawing = use(DrawingContext);
   const actions = useRef<EditorActions>(null!);
   actions.current = {
     pageId,
     createPage: (kind) => create.mutateAsync({ parentId: pageId, kind }).then((page) => page.id, () => null),
     openPage: (id) => navigate(`/p/${id}`),
+    draw: (block) => openDrawing?.({ block, fileid: null, edit: true }),
   };
   const openThread = useRef(onOpenThread);
   openThread.current = onOpenThread;

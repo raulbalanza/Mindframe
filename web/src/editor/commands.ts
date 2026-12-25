@@ -1,9 +1,10 @@
 import type { Editor, Range } from "@tiptap/core";
 import type { Node } from "@tiptap/pm/model";
+import { Selection } from "@tiptap/pm/state";
 import type { LucideIcon } from "lucide-react";
 import {
   CalendarDays, ChevronRight, Code2, Columns2, Columns3, Database, FileUp, FileText, Frame, Heading1, Heading2, Heading3,
-  Image, Info, List, ListChecks, ListOrdered, ListTree, Minus, Quote, Sigma, Table, Type, AtSign,
+  Image, Info, List, ListChecks, ListOrdered, ListTree, Minus, Quote, Shapes, Sigma, Table, Type, AtSign,
 } from "lucide-react";
 import { dayKey } from "../../../shared/database.ts";
 import { addFiles } from "./files.ts";
@@ -12,6 +13,7 @@ export interface EditorActions {
   pageId: string;
   createPage: (kind: "page" | "database") => Promise<string | null>;
   openPage: (id: string) => void;
+  draw: (block: string) => void;
 }
 
 export interface BlockKind {
@@ -102,6 +104,13 @@ export const SLASH_ITEMS: SlashItem[] = [
   { id: "table", label: "Simple table", icon: Table, words: "grid rows columns", run: (e, range) => void e.chain().focus().deleteRange(range).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
   { id: "divider", label: "Divider", icon: Minus, words: "line rule separator hr", hint: HINTS.divider, run: (e, range) => void e.chain().focus().deleteRange(range).setHorizontalRule().run() },
   { id: "image", label: "Image", icon: Image, words: "picture photo upload", run: (e, range) => insertBlock(e, range, { type: "imageBlock" }) },
+  { id: "drawing", label: "Drawing", icon: Shapes, words: "excalidraw sketch diagram whiteboard draw", run: (e, range, { draw }) => {
+    const id = crypto.randomUUID();
+    const at = insertBlock(e, range, { type: "drawing", attrs: { id } });
+    // Go on below it. If it stayed selected, the next letter typed would replace the drawing.
+    e.commands.command(({ tr }) => !!tr.setSelection(Selection.near(tr.doc.resolve(at + 1))));
+    draw(id);
+  } },
   { id: "file", label: "File", icon: FileUp, words: "attachment upload pdf video", run: (e, range, { pageId }) => {
     e.chain().focus().deleteRange(range).run();
     pickFile("", (files) => void addFiles(e, pageId, files));

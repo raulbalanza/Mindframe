@@ -109,6 +109,7 @@ function block(node: JsonNode, ctx: MarkdownContext): string {
       return `$$\n${attrs.latex ?? ""}\n$$`;
     case "columns":
       return (node.content ?? []).map((column) => blocks(column.content, ctx)).join("\n\n");
+    case "drawing":
     case "imageBlock": {
       const src = attrs.fileid ? (ctx.fileHref?.(String(attrs.fileid)) ?? `/files/${attrs.fileid}`) : (safeUrl(attrs.url) ?? "");
       return src ? `![${escapeText(String(attrs.caption ?? ""))}](${src})` : "";
