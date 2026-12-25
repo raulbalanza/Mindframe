@@ -90,6 +90,9 @@
   --rose: light-dark(#9c3157, #f0a3bd);
   --rose-wash: light-dark(#f9dce6, #4c2333);
 
+  --found: light-dark(#fbe59b, #5f4a12);
+  --found-now: light-dark(#f2ab2e, #eeb23f);
+
   --text: "Hanken Grotesk Variable", system-ui, sans-serif;
   --display: "Familjen Grotesk Variable", "Hanken Grotesk Variable", system-ui, sans-serif;
   --mono: "JetBrains Mono Variable", ui-monospace, monospace;

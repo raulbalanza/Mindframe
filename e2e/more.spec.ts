@@ -41,24 +41,26 @@ test("a public page shows its database, read-only, in every view", async ({ page
 });
 
 test("a relation points to rows of another database", async ({ page }) => {
-  await newPage(page, "Relations");
-  await page.goto("/");
-  await page.getByRole("button", { name: "New database" }).click();
-  await page.waitForURL(/\/p\//);
-  await page.getByRole("textbox", { name: "Title" }).fill("Chores");
-  await page.keyboard.press("Tab");
-  await page.getByRole("button", { name: "New row" }).click();
-  await page.getByRole("textbox", { name: "Name", exact: true }).fill("Sweep");
-  await page.keyboard.press("Enter");
+  for (const [title, row] of [["Brooms", "Wide broom"], ["Chores", "Sweep"]] as const) {
+    await page.goto("/");
+    await page.getByRole("button", { name: "New database" }).click();
+    await page.waitForURL(/\/p\//);
+    await page.getByRole("textbox", { name: "Title" }).fill(title);
+    await page.keyboard.press("Tab");
+    await expect(page.locator(".tree").getByRole("link", { name: title })).toBeVisible();
+    await page.getByRole("button", { name: "New row" }).click();
+    await page.getByRole("textbox", { name: "Name", exact: true }).fill(row);
+    await page.keyboard.press("Enter");
+  }
   await page.getByRole("button", { name: "Add a property" }).first().click();
   await page.locator(".menu").getByRole("button", { name: "Relation" }).click();
   await page.locator(".th").getByRole("button", { name: "Relation" }).click();
-  await page.getByRole("combobox", { name: "Points to" }).selectOption({ label: "Tasks" });
+  await page.getByRole("combobox", { name: "Points to" }).selectOption({ label: "Brooms" });
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Relation: edit" }).click();
-  await page.locator(".option-editor").getByRole("button", { name: /Invite the team/ }).click();
+  await page.locator(".option-editor").getByRole("button", { name: /Wide broom/ }).click();
   await page.keyboard.press("Escape");
-  await expect(page.locator(".related")).toContainText("Invite the team");
+  await expect(page.locator(".related")).toContainText("Wide broom");
 });
 
 test("save a template, use it, and drag a block to a new place", async ({ page }) => {

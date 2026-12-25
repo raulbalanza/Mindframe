@@ -1,12 +1,14 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useMemo } from "react";
+import { TextSearch } from "lucide-react";
+import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
 import { Link, useParams } from "react-router";
 import type { JsonNode } from "../../../shared/editor/json.ts";
 import { DocScopeContext, type DocScope, type PublicDatabase } from "../editor/context.tsx";
 import { StaticDocument } from "../editor/editor.tsx";
 import { api } from "../lib/api.ts";
-import { titleOf } from "../lib/format.ts";
-import { Logo, PageIcon } from "../ui/kit.tsx";
+import { modifier, titleOf } from "../lib/format.ts";
+import { IconButton, Logo, PageIcon } from "../ui/kit.tsx";
+import { FindInPage } from "./find.tsx";
 import { coverStyle } from "./page.tsx";
 
 const InlineDatabase = lazy(() => import("../database/inline.tsx"));
@@ -14,6 +16,7 @@ const InlineDatabase = lazy(() => import("../database/inline.tsx"));
 export default function PublicPage() {
   const { shareId, pageId } = useParams() as { shareId: string; pageId?: string };
   const { data: page, error } = useQuery({ ...api.public.page.queryOptions({ shareId, pageId }), placeholderData: keepPreviousData });
+  const find = useRef<() => void>(null);
   useEffect(() => {
     if (page) document.title = titleOf(page);
   }, [page]);
@@ -59,8 +62,10 @@ export default function PublicPage() {
             ))}
             <span><PageIcon page={page} size={15} /><span className="text">{titleOf(page)}</span></span>
           </nav>
+          <IconButton label="Find in page" keys={`${modifier}F`} onClick={() => find.current?.()}><TextSearch size={17} /></IconButton>
         </header>
         <div className="scroll">
+          <FindInPage key={page.id} ref={find} />
           {cover && <div className="cover" style={cover} />}
           <article className={`page ${page.fullWidth || page.kind === "database" ? "wide" : ""} ${page.smallText ? "small-text" : ""} ${cover ? "with-cover" : ""}`}>
             <header className="page-header">

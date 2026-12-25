@@ -26,6 +26,17 @@ button.big-icon:hover:not(:disabled) { background: var(--hover); }
 .backlinks a { display: flex; align-items: center; gap: 6px; text-decoration: none; }
 .backlinks a:hover { color: var(--accent); }
 
+/* Takes no room, and stays at the top while the page scrolls below it. */
+.find-place { position: sticky; top: 10px; height: 0; z-index: 15; }
+.find { position: absolute; right: 14px; display: flex; align-items: center; gap: 2px; width: min(340px, calc(100% - 28px)); padding: 4px 5px; background: var(--raised); border-radius: 7px; box-shadow: var(--float); }
+.find .input { flex: 1; min-width: 0; background: none; }
+.find .input:focus { outline: 0; }
+.find .count { color: var(--ink-2); font-size: 13px; padding: 0 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+::highlight(found) { background: var(--found); }
+::highlight(found-now) { background: var(--found-now); color: #17211c; }
+[data-found] { background: var(--found); }
+[data-found="now"] { background: var(--found-now); color: #17211c; }
+
 .peek { width: min(46%, 780px); border-left: 1px solid var(--line-strong); display: flex; flex-direction: column; min-width: 0; background: var(--paper); }
 .peek .page { padding: 3vh 36px 0; }
 .peek .title { font-size: 30px; }

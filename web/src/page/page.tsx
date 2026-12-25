@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
 import {
-  Archive, Copy, Download, FileStack, FolderInput, History, ImageIcon, Link2, Lock, LockOpen, MessageSquare, MoreHorizontal, PanelLeft, SmilePlus, Star, Trash2, X, Maximize2,
+  Archive, Copy, Download, FileStack, FolderInput, History, ImageIcon, Link2, Lock, LockOpen, MessageSquare, MoreHorizontal, PanelLeft, SmilePlus, TextSearch, Star, Trash2, X, Maximize2,
 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -14,13 +14,14 @@ import { addFiles, pastedFiles } from "../editor/files.ts";
 import { RowProperties } from "../database/properties.tsx";
 import { useArchivePage, useDuplicatePage, useSetFavorite, useTrashPage, useUnarchivePage, useUpdatePage } from "../lib/actions.ts";
 import { api, errorCode, errorText, uploadFile, type PageData } from "../lib/api.ts";
-import { timeAgo, titleOf } from "../lib/format.ts";
+import { modifier, timeAgo, titleOf } from "../lib/format.ts";
 import { useMe, useMembers } from "../lib/session.tsx";
 import { sidebarOpen } from "../lib/store.ts";
 import { MovePage } from "../shell/search.tsx";
 import { Avatar, copyText, EmojiPicker, Hint, IconButton, Menu, MenuItem, MenuLine, PageIcon, Popover, Switch } from "../ui/kit.tsx";
 import { toast } from "../ui/toast.tsx";
 import { CommentPanel, type CommentDraft } from "./comments.tsx";
+import { FindInPage } from "./find.tsx";
 import { HistoryDialog } from "./history.tsx";
 import { ShareButton } from "./share.tsx";
 
@@ -105,6 +106,7 @@ function LoadedPage({ page, onClose }: { page: PageData; onClose?: () => void })
   const [connection, setConnection] = useState<Connection>("connecting");
   const [history, setHistory] = useState(false);
   const editor = useRef<Editor | null>(null);
+  const find = useRef<() => void>(null);
   const { data: threads } = useQuery({ ...api.comments.list.queryOptions({ pageId: page.id }), enabled: !page.trashed });
 
   useEffect(() => {
@@ -164,11 +166,12 @@ function LoadedPage({ page, onClose }: { page: PageData; onClose?: () => void })
           </button>
         )}
         {!readOnly && <FavoriteButton page={page} />}
-        <PageMenu page={page} canEdit={canEdit} update={update} onHistory={() => setHistory(true)} onClose={onClose} />
+        <PageMenu page={page} canEdit={canEdit} update={update} onFind={() => find.current?.()} onHistory={() => setHistory(true)} onClose={onClose} />
       </header>
       {page.trashed ? <TrashBanner page={page} /> : page.archived && <ArchiveBanner page={page} archived={page.archived} />}
       <div className="page-frame">
         <div className="scroll">
+          <FindInPage ref={find} />
           {cover && <CoverImage page={page} style={cover} editable={editable} onChange={(next) => update({ cover: next })} />}
           <article className={`page ${page.fullWidth || page.kind === "database" ? "wide" : ""} ${page.smallText ? "small-text" : ""} ${cover ? "with-cover" : ""}`}>
             <PageHeader page={page} editable={editable} update={update} onEnter={() => editor.current?.commands.focus("start")} onFiles={(files) => editor.current && void addFiles(editor.current, page.id, files, "start")} />
@@ -282,12 +285,13 @@ function FavoriteButton({ page }: { page: PageData }) {
   );
 }
 
-function PageMenu({ page, canEdit, update, onHistory, onClose }: { page: PageData; canEdit: boolean; update: ReturnType<typeof useUpdatePage>; onHistory: () => void; onClose?: () => void }) {
+function PageMenu({ page, canEdit, update, onFind, onHistory, onClose }: { page: PageData; canEdit: boolean; update: ReturnType<typeof useUpdatePage>; onFind: () => void; onHistory: () => void; onClose?: () => void }) {
   const me = useMe();
   const trash = useTrashPage();
   const archive = useArchivePage();
   const duplicate = useDuplicatePage();
   const [moving, setMoving] = useState(false);
+  const finding = useRef(false);
   const saveTemplate = useMutation(api.pages.saveAsTemplate.mutationOptions({ onSuccess: () => toast("Saved to the workspace templates") }));
   if (page.trashed) return null;
   const setting = (label: string, key: "fullWidth" | "smallText") => (
@@ -298,10 +302,17 @@ function PageMenu({ page, canEdit, update, onHistory, onClose }: { page: PageDat
   );
   return (
     <>
-      <Menu align="end" trigger={<button type="button" className="icon-button" aria-label="Page options"><MoreHorizontal size={18} /></button>}>
+      <Menu align="end" onCloseAutoFocus={(event) => {
+        if (!finding.current) return;
+        // Not back to the button, but into the search.
+        finding.current = false;
+        event.preventDefault();
+        onFind();
+      }} trigger={<button type="button" className="icon-button" aria-label="Page options"><MoreHorizontal size={18} /></button>}>
         {canEdit && page.kind === "page" && setting("Full width", "fullWidth")}
         {canEdit && page.kind === "page" && setting("Small text", "smallText")}
         {canEdit && page.kind === "page" && <MenuLine />}
+        <MenuItem icon={<TextSearch size={16} />} end={`${modifier}F`} onSelect={() => (finding.current = true)}>Find in page</MenuItem>
         <MenuItem icon={<Link2 size={16} />} onSelect={async () => { if (await copyText(`${location.origin}/p/${page.id}`)) toast("Link copied"); }}>Copy link</MenuItem>
         {!page.archived && <MenuItem icon={<Copy size={16} />} onSelect={() => duplicate.mutate({ id: page.id })}>Duplicate</MenuItem>}
         {canEdit && <MenuItem icon={<FolderInput size={16} />} onSelect={() => setMoving(true)}>Move to…</MenuItem>}

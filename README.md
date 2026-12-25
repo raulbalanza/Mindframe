@@ -7,6 +7,7 @@ A self-hosted workspace for documents, wikis and databases. One deployment is on
 ![The starting page](docs/screenshot.png)
 
 - **Pages** nest without limit and hold headings, lists, to-dos, toggles, callouts, columns, tables, code, equations, images, files, embeds and links to other pages. Type `/` to add a block, `@` to mention, or write Markdown.
+- **Find in a page** with Ctrl+F (⌘F on a Mac) or from the menu of the page. It looks in the title, the text, databases and closed toggles, and ignores case and accents. Enter goes to the next match, Shift+Enter to the previous one.
 - **Databases** show the same rows as a table, board, list, gallery or calendar, with filters, sorts, column totals and relations. Each row is a page.
 - **Files:** paste or drop images and files into a page. They are kept in [Garage](https://garagehq.deuxfleurs.fr).
 - **Drawings:** type `/drawing` to draw with [Excalidraw](https://excalidraw.com) on the whole screen. **Done** saves the drawing, and the page shows it as a picture that only **Edit drawing** opens for changes. If two people change the same drawing at once, both versions are kept.

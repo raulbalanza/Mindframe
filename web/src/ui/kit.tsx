@@ -69,12 +69,12 @@ export function Avatar({ person, size = 24 }: { person: Pick<Member, "id" | "nam
 
 // -- Menus ------------------------------------------------------------------
 
-export function Menu({ trigger, children, align = "start", side, ...root }: { trigger: ReactNode; children: ReactNode; align?: "start" | "end" | "center"; side?: "top" | "bottom" | "right" } & ComponentProps<typeof DropdownMenu.Root>) {
+export function Menu({ trigger, children, align = "start", side, onCloseAutoFocus, ...root }: { onCloseAutoFocus?: (event: Event) => void; trigger: ReactNode; children: ReactNode; align?: "start" | "end" | "center"; side?: "top" | "bottom" | "right" } & ComponentProps<typeof DropdownMenu.Root>) {
   return (
     <DropdownMenu.Root modal={false} {...root}>
       <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="menu" align={align} side={side} sideOffset={4} collisionPadding={8} onClick={(event) => event.stopPropagation()}>
+        <DropdownMenu.Content className="menu" align={align} side={side} onCloseAutoFocus={onCloseAutoFocus} sideOffset={4} collisionPadding={8} onClick={(event) => event.stopPropagation()}>
           {children}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
