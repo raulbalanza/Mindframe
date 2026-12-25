@@ -31,8 +31,17 @@ export function Shell({ status }: { status: Outputs["auth"]["status"] }) {
       else return;
       event.preventDefault();
     };
+    // Everything saves by itself, so the browser should not offer to save the page as a file.
+    // Listens first, because drawings keep their keys to themselves.
+    const onSave = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "s") event.preventDefault();
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onSave, true);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onSave, true);
+    };
   }, []);
 
   return (

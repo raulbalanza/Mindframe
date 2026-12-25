@@ -28,6 +28,10 @@ When only a page inside another one is archived, the archive shows the pages abo
 
 Unlike the trash, the archive is never emptied by itself. Moving a page to the trash takes the archived pages inside it along.
 
+## Links
+
+Click a link in a page to open it. Other pages of the workspace open in the same tab, everything else in a new one. Hold Ctrl (⌘ on a Mac) to open a page in a new tab too. To change or remove a link, select its text and choose **Link** in the toolbar.
+
 ## Find in a page
 
 Press Ctrl+F (⌘F on a Mac), or choose **Find in page** in the menu of the page. It looks in the title, the text, databases and closed toggles, and ignores case and accents. Enter goes to the next match, Shift+Enter to the previous one.

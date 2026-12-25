@@ -137,3 +137,31 @@ test("search, favorites, trash and history", async ({ page }) => {
   await expect(row).toHaveCount(0);
   await expect(page.locator(".tree").getByRole("link", { name: "Quarterly review" }).first()).toBeVisible();
 });
+
+test("typing after empty lines stays where the cursor is", async ({ page }) => {
+  await newPage(page, "Blank lines");
+  for (let line = 0; line < 3; line++) await page.keyboard.press("Enter");
+  await page.keyboard.type("Fourth");
+  await expect(body(page).locator("p").nth(3)).toHaveText("Fourth");
+  await expect(body(page).locator("p").first()).toHaveText("");
+});
+
+test("the save shortcut does not offer to save the page as a file", async ({ page }) => {
+  await newPage(page, "Saved already");
+  await page.evaluate(() => {
+    const seen: boolean[] = [];
+    Object.assign(window, { seen });
+    window.addEventListener("keydown", (event) => event.key === "s" && seen.push(event.defaultPrevented), true);
+  });
+  const seen = () => page.evaluate(() => (window as unknown as { seen: boolean[] }).seen);
+  await page.keyboard.type("Notes");
+  await page.keyboard.press("ControlOrMeta+s");
+  await page.getByRole("textbox", { name: "Title" }).press("ControlOrMeta+s");
+  await body(page).click();
+  await page.keyboard.press("Enter");
+  await slash(page, "drawing", "Drawing");
+  await expect(page.getByRole("dialog", { name: "Drawing" }).locator("canvas.interactive")).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+s");
+  // The first one is the letter in "Notes".
+  expect(await seen()).toEqual([false, true, true, true]);
+});

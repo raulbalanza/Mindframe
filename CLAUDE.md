@@ -50,7 +50,7 @@ A single ESM TypeScript package on Node 22. Fastify, tRPC, Drizzle on Postgres, 
 **web/src/**
 - `app.tsx` (sign-in and public routes), `shell/shell.tsx` (all other routes), `shell/` (sidebar, home, search, inbox, archive, trash)
 - `page/` (page screen, comments, history, sharing, `find.tsx` for the search inside a page, `public.tsx`), `database/` (views, cells), `settings/`
-- `editor/`: `editor.tsx` (live and static documents), `blocks.tsx` (node views), `commands.ts` (slash menu), `files.ts` (paste, drop, uploads), `toolbar.tsx`, `menus.tsx`, `drawing.tsx` and `canvas.tsx` (Excalidraw)
+- `editor/`: `editor.tsx` (live and static documents), `blocks.tsx` (node views), `commands.ts` (slash menu), `files.ts` (paste, drop, uploads), `links.ts` (clicks on links), `toolbar.tsx`, `menus.tsx`, `drawing.tsx` and `canvas.tsx` (Excalidraw)
 - `lib/`: `api.ts` (tRPC client, uploads, errors), `actions.ts` (shared mutations), `live.ts` (applies events), `store.ts` (`stored()`, values in localStorage), `session.tsx`
 - `ui/kit.tsx`: use its `Menu`, `Popover`, `Dialog`, `Confirm`, `IconButton`, `Switch` and so on before writing new ones. `ui/toast.tsx`
 - `styles/tokens.css`: all colors, with `light-dark()`. Use the variables, never fixed colors. The color schemes of the workspace (`SCHEMES` in `shared/colors.ts`) are the same colors in another hue, set by `data-scheme`: a new color of the interface has to be added to both blocks. `--accent` is for what is active and follows the scheme; `--pine-ink` and the other named colors are for what people color, and do not
@@ -101,6 +101,7 @@ A single ESM TypeScript package on Node 22. Fastify, tRPC, Drizzle on Postgres, 
 ## Things learned the hard way
 
 - **Fields inside blocks:** blocks are draggable, and Chrome does not focus a field inside the selection. `enterField` in `Block` handles both. Keep a local draft in the field (see `CaptionField`), or the cursor jumps to the end while typing.
+- **Links in a text** need `followLink` (`editor/links.ts`): browsers do not follow them where text can be edited.
 - **After inserting a block**, move the cursor behind it. A block that stays selected is replaced by the next letter typed.
 - **Uploads and other slow work** must find their block again by `id`, not by position, because others edit meanwhile.
 - **The sidebar is outside the page routes**, so `useParams()` is empty there. Use `useMatch("/p/:id")`.

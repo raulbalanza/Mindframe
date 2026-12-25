@@ -8,7 +8,7 @@ import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import type { Extensions } from "@tiptap/core";
 import { use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import * as Y from "yjs";
 import { colorFor } from "../../../shared/colors.ts";
 import type { JsonNode } from "../../../shared/editor/json.ts";
@@ -23,6 +23,7 @@ import { anchorForSelection, CommentHighlights, showThreads, type Anchor, type A
 import { DrawingContext, type DrawingRequest } from "./context.tsx";
 import { DrawingScreen } from "./drawing.tsx";
 import { addFiles, pastedFiles, pasteWithImages, preparePastedHtml, Uploads } from "./files.ts";
+import { followLink, keepsSelection } from "./links.ts";
 import { MentionMenu, SlashMenu } from "./menus.tsx";
 import { BlockHandle, TableTools, Toolbar } from "./toolbar.tsx";
 
@@ -169,6 +170,7 @@ const LOOKS_LIKE_MARKDOWN = /^(#{1,3} |[-*+] |\d+\. |> |```|\|.+\|)|\*\*[^*\n]+\
 function Editing({ pageId, editable, canComment, threads, activeThread, onOpenThread, onComment, onEditor, provider, document }: LiveProps & { provider: HocuspocusProvider; document: Y.Doc }) {
   const me = useMe();
   const navigate = useNavigate();
+  const { hash, key } = useLocation();
   const create = useMutation(api.pages.create.mutationOptions());
   const openDrawing = use(DrawingContext);
   const actions = useRef<EditorActions>(null!);
@@ -229,6 +231,18 @@ function Editing({ pageId, editable, canComment, threads, activeThread, onOpenTh
       editorProps: {
         attributes: { "aria-label": "Page text", role: "textbox", "aria-multiline": "true" },
         transformPastedHTML: preparePastedHtml,
+        handleDOMEvents: {
+          click: (view, event) => followLink(view, event, navigate),
+          // While all lines are empty, Chrome puts the first letter into the first one, wherever the cursor is.
+          beforeinput: (view, event) => {
+            const { selection, tr } = view.state;
+            if (event.inputType !== "insertText" || !event.data || !event.cancelable || event.isComposing || !selection.empty || !selection.$from.parent.isTextblock || selection.$from.parent.content.size) return false;
+            event.preventDefault();
+            view.dispatch(tr.insertText(event.data).scrollIntoView());
+            return true;
+          },
+        },
+        handleClick: (view, _position, event) => keepsSelection(view, event),
         handlePaste: (_view, event) => {
           const files = pastedFiles(event.clipboardData);
           if (files.length) {
@@ -266,15 +280,18 @@ function Editing({ pageId, editable, canComment, threads, activeThread, onOpenTh
 
   // A link to one block scrolls to it.
   useEffect(() => {
-    const id = location.hash.slice(1);
+    const id = hash.slice(1);
     if (!/^[\w-]+$/.test(id)) return;
     const target = editor.view.dom.querySelector<HTMLElement>(`[data-id="${id}"]`);
     if (!target) return;
     target.scrollIntoView({ block: "center" });
     target.classList.add("pointed-at");
     const timer = setTimeout(() => target.classList.remove("pointed-at"), 2000);
-    return () => clearTimeout(timer);
-  }, [editor]);
+    return () => {
+      clearTimeout(timer);
+      target.classList.remove("pointed-at");
+    };
+  }, [editor, hash, key]);
 
   const comment = () => {
     const anchor = anchorForSelection(editor);
