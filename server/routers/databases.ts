@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   COMPUTED_TYPES,
@@ -37,7 +37,9 @@ const toRow = (page: PageRow): Row => ({
 });
 
 export async function loadRows(db: Db, databaseId: string, keep: (page: PageRow) => boolean | Promise<boolean>): Promise<Row[]> {
-  const found = await db.select().from(pages).where(and(eq(pages.parentId, databaseId), isNull(pages.trashedAt)));
+  // In an archived database, the rows that were archived with it are still its rows.
+  const isShown = or(isNull(pages.archivedAt), sql`${pages.archiveRootId} = (select d.archive_root_id from pages d where d.id = ${databaseId})`);
+  const found = await db.select().from(pages).where(and(eq(pages.parentId, databaseId), isNull(pages.trashedAt), isShown));
   const kept: PageRow[] = [];
   for (const page of found) if (await keep(page)) kept.push(page);
   return kept.sort(byPosition).map(toRow);
@@ -91,7 +93,7 @@ export const databasesRouter = router({
           .from(pages)
           .where(and(inArray(pages.id, [...levels.keys()]), isNull(pages.trashedAt)))
       : [];
-    return { id: page.id, title: page.title, icon: page.icon, locked: page.locked, level: page.level, properties, views, rows: all, related };
+    return { id: page.id, title: page.title, icon: page.icon, locked: page.locked, level: page.archivedAt ? ("view" as const) : page.level, properties, views, rows: all, related };
   }),
 
   /** Databases a relation can point to. */
@@ -99,7 +101,7 @@ export const databasesRouter = router({
     const found = await ctx.db
       .select({ id: pages.id, title: pages.title, icon: pages.icon })
       .from(pages)
-      .where(and(eq(pages.kind, "database"), isNull(pages.trashedAt), eq(pages.isTemplate, false)))
+      .where(and(eq(pages.kind, "database"), isNull(pages.trashedAt), isNull(pages.archivedAt), eq(pages.isTemplate, false)))
       .orderBy(pages.title);
     const levels = await levelsFor(ctx.db, ctx.user, found.map((page) => page.id));
     return found.filter((page) => levels.has(page.id));
@@ -110,7 +112,7 @@ export const databasesRouter = router({
     const found = await ctx.db
       .select({ id: pages.id, title: pages.title, icon: pages.icon })
       .from(pages)
-      .where(and(eq(pages.parentId, input.id), isNull(pages.trashedAt)))
+      .where(and(eq(pages.parentId, input.id), isNull(pages.trashedAt), isNull(pages.archivedAt)))
       .orderBy(pages.title);
     const levels = await levelsFor(ctx.db, ctx.user, found.map((page) => page.id));
     return found.filter((page) => levels.has(page.id));

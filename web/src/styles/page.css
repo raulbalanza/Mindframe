@@ -16,6 +16,8 @@ button.big-icon:hover:not(:disabled) { background: var(--hover); }
 .title { font-size: 40px; letter-spacing: -0.024em; line-height: 1.12; overflow-wrap: anywhere; }
 .title textarea { display: block; width: 100%; border: 0; background: none; padding: 0; outline: none; resize: none; overflow: hidden; font: inherit; letter-spacing: inherit; }
 .banner { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px; background: var(--danger-wash); color: var(--danger); flex-wrap: wrap; }
+.banner.calm { background: var(--well); color: var(--ink-2); }
+.banner a { color: inherit; font-weight: 550; }
 .document-loading { display: grid; gap: 14px; padding-top: 8px; }
 .document-loading i { height: 13px; border-radius: 3px; background: var(--well); }
 .document-loading i:nth-child(2) { width: 88%; } .document-loading i:nth-child(3) { width: 46%; }

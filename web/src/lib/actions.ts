@@ -49,11 +49,30 @@ export function useTrashPage() {
     trash.mutate(
       { id: page.id },
       {
-        onSuccess: () => {
+        onSuccess: ({ archived }) => {
           if (leaveTo) navigate(leaveTo);
-          toast(`Moved “${titleOf(page)}” to the trash`, { action: { label: "Undo", run: () => restore.mutate({ id: page.id }) } });
+          const more = archived ? `, with ${archived === 1 ? "1 archived page" : `${archived} archived pages`} inside it` : "";
+          toast(`Moved “${titleOf(page)}” to the trash${more}`, { action: { label: "Undo", run: () => restore.mutate({ id: page.id }) } });
         },
       },
+    );
+}
+
+export function useUnarchivePage() {
+  return useMutation(
+    api.pages.unarchive.mutationOptions({
+      onSuccess: () => Promise.all([refreshTree(), queryClient.invalidateQueries({ queryKey: api.pages.archived.queryKey() })]),
+    }),
+  );
+}
+
+export function useArchivePage() {
+  const restore = useUnarchivePage();
+  const archive = useMutation(api.pages.archive.mutationOptions({ onSuccess: refreshTree }));
+  return (page: { id: string; title: string }) =>
+    archive.mutate(
+      { id: page.id },
+      { onSuccess: () => toast(`Archived “${titleOf(page)}”`, { action: { label: "Undo", run: () => restore.mutate({ id: page.id }) } }) },
     );
 }
 

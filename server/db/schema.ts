@@ -35,6 +35,8 @@ export const workspace = pgTable(
     privateSpace: boolean("private_space").notNull().default(true),
     /** Whether a favorite can be unfolded in the sidebar to show the pages inside it. */
     favoriteSubpages: boolean("favorite_subpages").notNull().default(true),
+    /** Whether the archive lists pages below their parent pages, even when those are not archived. */
+    archiveHierarchy: boolean("archive_hierarchy").notNull().default(true),
     createdAt: createdAt(),
   },
   (table) => [check("workspace_single_row", sql`${table.id} = 1`)],
@@ -145,10 +147,15 @@ export const pages = pgTable(
     trashedBy: uuid("trashed_by").references(() => users.id, { onDelete: "set null" }),
     /** The page that was moved to the trash and took this one along. */
     trashRootId: uuid("trash_root_id"),
+    archivedAt: time("archived_at"),
+    archivedBy: uuid("archived_by").references(() => users.id, { onDelete: "set null" }),
+    /** The page that was archived and took this one along. */
+    archiveRootId: uuid("archive_root_id"),
   },
   (table) => [
     index("pages_parent").on(table.parentId),
     index("pages_trash_root").on(table.trashRootId),
+    index("pages_archive_root").on(table.archiveRootId),
     index("pages_updated").on(table.updatedAt),
   ],
 );

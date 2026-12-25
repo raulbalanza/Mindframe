@@ -1,5 +1,5 @@
 import { addMonths, eachDayOfInterval, endOfMonth, endOfWeek, format, startOfMonth, startOfWeek } from "date-fns";
-import { ChevronLeft, ChevronRight, GripVertical, MoreHorizontal, PanelRight, Plus, Trash2 } from "lucide-react";
+import { Archive, ChevronLeft, ChevronRight, GripVertical, MoreHorizontal, PanelRight, Plus, Trash2 } from "lucide-react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import {
@@ -172,7 +172,7 @@ function TableView({ view, rows, shown }: ViewProps) {
                   <MenuItem icon={<PanelRight size={15} />} onSelect={() => source.openRow(row.id)}>Open</MenuItem>
                   {manual && index > 0 && <MenuItem onSelect={() => source.moveRow(row.id, visible[index - 2]?.id ?? null)}>Move up</MenuItem>}
                   {manual && index < visible.length - 1 && <MenuItem onSelect={() => source.moveRow(row.id, visible[index + 1]!.id)}>Move down</MenuItem>}
-                  <MenuItem danger icon={<Trash2 size={15} />} onSelect={() => source.trashRow(row)}>Move to trash</MenuItem>
+                  <MenuItem icon={<Archive size={15} />} onSelect={() => source.archiveRow(row)}>Archive</MenuItem><MenuItem danger icon={<Trash2 size={15} />} onSelect={() => source.trashRow(row)}>Move to trash</MenuItem>
                 </>} />
               )}
               {row.icon && <PageIcon page={row} />}
@@ -308,7 +308,7 @@ function ListView({ view, rows, shown }: ViewProps) {
         <div key={row.id} className="list-row">
           <RowLink row={row} className="list-title"><PageIcon page={row} /><span>{titleOf(row)}</span></RowLink>
           <CardValues row={row} shown={shown} />
-          {source.editable && <Menu align="end" trigger={<button type="button" className="icon-button small" aria-label={`Options for ${titleOf(row)}`}><MoreHorizontal size={15} /></button>}><MenuItem danger icon={<Trash2 size={15} />} onSelect={() => source.trashRow(row)}>Move to trash</MenuItem></Menu>}
+          {source.editable && <Menu align="end" trigger={<button type="button" className="icon-button small" aria-label={`Options for ${titleOf(row)}`}><MoreHorizontal size={15} /></button>}><MenuItem icon={<Archive size={15} />} onSelect={() => source.archiveRow(row)}>Archive</MenuItem><MenuItem danger icon={<Trash2 size={15} />} onSelect={() => source.trashRow(row)}>Move to trash</MenuItem></Menu>}
         </div>
       ))}
       {!rows.length && <NoRows view={view} />}

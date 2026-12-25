@@ -1,17 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
 import { atLeast, type AccessMode } from "../shared/access.ts";
 import { DEFAULT_STATUS_OPTIONS, type PropertyConfig, type PropertyType, type PropertyValue, type ViewConfig, type ViewType } from "../shared/database.ts";
 import type { JsonNode } from "../shared/editor/json.ts";
 import { byPosition, keyBetween } from "../shared/order.ts";
-import { descendantIds, levelsFor, requirePage, type Actor, type PageRow } from "./access.ts";
+import { descendantIds, levelsFor, loadAncestry, requirePage, type Actor, type PageRow } from "./access.ts";
 import { databaseProperties, databaseViews, files, pageContent, pageGrants, pages, type Db } from "./db/index.ts";
 import { decodeDoc, writeInitial } from "./docs.ts";
 import { getWorkspace } from "./auth/accounts.ts";
 import { badRequest } from "./lib/errors.ts";
 
-const siblingsOf = (parentId: string | null) =>
-  and(parentId ? eq(pages.parentId, parentId) : isNull(pages.parentId), isNull(pages.trashedAt));
+/** Also those in the trash and the archive, so that no other page has taken their position when they return. */
+const siblingsOf = (parentId: string | null) => (parentId ? eq(pages.parentId, parentId) : isNull(pages.parentId));
 
 /** Changes to the page tree run one at a time, so two moves cannot create a loop. */
 export const lockTree = (tx: Db) => tx.execute(sql`select pg_advisory_xact_lock(7301)`);
@@ -137,7 +137,7 @@ export async function duplicatePage(
   const below = await descendantIds(db, source.id);
   const levels = await levelsFor(db, actor, below);
   const candidates = below.length
-    ? await db.select().from(pages).where(and(inArray(pages.id, below), isNull(pages.trashedAt))).orderBy(asc(pages.createdAt))
+    ? await db.select().from(pages).where(and(inArray(pages.id, below), isNull(pages.trashedAt), isNull(pages.archivedAt))).orderBy(asc(pages.createdAt))
     : [];
   const byParent = Map.groupBy(
     candidates.filter((page) => levels.has(page.id)),
@@ -273,6 +273,12 @@ export async function restorePage(db: Db, actor: Actor, page: PageRow): Promise<
     if (!page.parentId) return;
     const [parent] = await tx.select().from(pages).where(eq(pages.id, page.parentId));
     if (parent && !parent.trashedAt) return;
+    // What was archived together with a page above it no longer belongs to that.
+    const ids = [page.id, ...(await descendantIds(tx, page.id))];
+    await tx
+      .update(pages)
+      .set({ archivedAt: null, archivedBy: null, archiveRootId: null })
+      .where(and(inArray(pages.id, ids), notInArray(pages.archiveRootId, ids)));
     // The place it came from is gone, so it returns to the person's own pages, even when private
     // pages are turned off: anywhere else, more people might see it than before.
     await tx
@@ -280,6 +286,105 @@ export async function restorePage(db: Db, actor: Actor, page: PageRow): Promise<
       .set({ parentId: null, access: "private", ownerId: actor.id, position: await positionFor(tx, null) })
       .where(eq(pages.id, page.id));
   });
+}
+
+/** Archive a page with everything below it. What was archived before keeps its own entry in the archive. */
+export async function archivePage(db: Db, actor: Actor, id: string): Promise<string[]> {
+  return db.transaction(async (tx) => {
+    await lockTree(tx);
+    const ids = [id, ...(await descendantIds(tx, id))];
+    await tx
+      .update(pages)
+      .set({ archivedAt: new Date(), archivedBy: actor.id, archiveRootId: id })
+      .where(and(inArray(pages.id, ids), isNull(pages.archivedAt)));
+    return ids;
+  });
+}
+
+/** The outermost archived page above. It has to be restored before this one, because a page always returns to its place. */
+export async function archivedAbove(db: Db, page: PageRow): Promise<PageRow | null> {
+  const above = page.archiveRootId === page.id ? page.parentId : page.archiveRootId;
+  if (!above) return null;
+  const [found] = await db.select().from(pages).where(eq(pages.id, above));
+  if (!found?.archivedAt) return null;
+  return (await archivedAbove(db, found)) ?? found;
+}
+
+export async function unarchivePage(db: Db, page: PageRow): Promise<string[]> {
+  return db.transaction(async (tx) => {
+    await lockTree(tx);
+    if (page.archiveRootId !== page.id) throw badRequest("Restore the page this one was archived with.");
+    const above = await archivedAbove(tx, page);
+    if (above) throw badRequest("The page above this one is archived too. Restore that one first.");
+    const back = await tx
+      .update(pages)
+      .set({ archivedAt: null, archivedBy: null, archiveRootId: null })
+      .where(eq(pages.archiveRootId, page.id))
+      .returning({ id: pages.id });
+    return back.map((row) => row.id);
+  });
+}
+
+export interface ArchiveNode {
+  id: string;
+  parentId: string | null;
+  kind: "page" | "database";
+  title: string;
+  icon: string | null;
+  position: string;
+  archivedAt: Date | null;
+  archivedBy: string | null;
+  /** Not archived itself. Only here to keep the place of the pages below it. */
+  placeholder: boolean;
+  canRestore: boolean;
+}
+
+/**
+ * The archive as this person sees it. With `hierarchy`, the pages above an archived one are listed too, as
+ * placeholders. They are made up from the pages as they are now, so there are no copies that could get outdated.
+ */
+export async function loadArchive(db: Db, actor: Actor, hierarchy: boolean): Promise<ArchiveNode[]> {
+  const columns = {
+    id: pages.id, parentId: pages.parentId, kind: pages.kind, title: pages.title, icon: pages.icon, position: pages.position, access: pages.access,
+    archivedAt: pages.archivedAt, archivedBy: pages.archivedBy, archiveRootId: pages.archiveRootId,
+  };
+  const found = await db.select(columns).from(pages).where(and(isNotNull(pages.archivedAt), isNull(pages.trashedAt)));
+  const archived = new Map(found.map((page) => [page.id, page]));
+  // As in the sidebar, the rows of a database are part of it. One that was archived by itself has an entry.
+  const isInDatabase = (page: (typeof found)[number]): boolean => {
+    if (page.archiveRootId === page.id) return false;
+    const parent = archived.get(page.parentId ?? "");
+    return !!parent && (parent.kind === "database" || isInDatabase(parent));
+  };
+  const levels = await levelsFor(db, actor, found.map((page) => page.id));
+  const listed = new Map(found.filter((page) => levels.has(page.id) && !isInDatabase(page)).map((page) => [page.id, page]));
+
+  const above = new Map<string, (typeof found)[number]>();
+  if (hierarchy && listed.size) {
+    const ids = [...(await loadAncestry(db, [...listed.keys()])).keys()].filter((id) => !listed.has(id));
+    const visible = await levelsFor(db, actor, ids);
+    if (visible.size) for (const page of await db.select(columns).from(pages).where(inArray(pages.id, [...visible.keys()]))) above.set(page.id, page);
+  }
+  // Only the pages between an archived one and the top, or the first page that this person cannot open.
+  const wanted = new Map<string, (typeof found)[number]>();
+  for (const page of listed.values()) {
+    for (let current = above.get(page.parentId ?? ""); current && !wanted.has(current.id); current = above.get(current.parentId ?? "")) wanted.set(current.id, current);
+  }
+  const all = new Map([...listed, ...wanted]);
+  return [...all.values()]
+    .map((page) => ({
+      id: page.id,
+      parentId: page.parentId && all.has(page.parentId) ? page.parentId : null,
+      kind: page.kind,
+      title: page.title,
+      icon: page.icon,
+      position: page.position,
+      archivedAt: page.archivedAt,
+      archivedBy: page.archivedBy,
+      placeholder: !page.archivedAt,
+      canRestore: page.archiveRootId === page.id && !archived.has(page.parentId ?? "") && atLeast(levels.get(page.id), "edit"),
+    }))
+    .sort(byPosition);
 }
 
 /** Delete pages for good. Returns the stored files that nothing refers to any more. */

@@ -39,7 +39,7 @@ function SubpageView({ node }: NodeViewProps) {
       <Link to={href(page.id)} draggable={false}>
         <PageIcon page={page} size={18} />
         <span>{titleOf(page)}</span>
-        {page.trashed && <small>in the trash</small>}
+        {page.trashed ? <small>in the trash</small> : page.archived && <small>archived</small>}
       </Link>
     </Block>
   );

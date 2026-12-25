@@ -84,6 +84,14 @@ Everyone has a private space, for pages that only they can see until they share 
 
 A favorite with pages inside it can be unfolded in the sidebar, like in the workspace list. An administrator can turn that off for the whole workspace in **Workspace settings**.
 
+## Archive
+
+Archive a page to keep it without having it around. It can still be opened, searched and exported, but not changed, and it leaves the sidebar, favorites, databases and public links. The pages inside it go along. **Archive** in the sidebar lists everything, and **Restore** puts a page back in its place.
+
+When only a page inside another one is archived, the archive shows the pages above it as empty, read-only copies, so that the hierarchy stays the same. An administrator can turn that off in **Workspace settings**; archived pages are then listed without their parents.
+
+Unlike the trash, the archive is never emptied by itself. Moving a page to the trash takes the archived pages inside it along.
+
 ## Sign-in
 
 ### Accounts in Mindframe

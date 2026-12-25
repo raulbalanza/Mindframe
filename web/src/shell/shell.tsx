@@ -5,6 +5,7 @@ import { useLiveUpdates } from "../lib/live.ts";
 import { sidebarOpen } from "../lib/store.ts";
 import { SettingsScreen } from "../settings/settings.tsx";
 import { CrashScreen } from "../ui/crash.tsx";
+import { ArchiveScreen, PlaceholderScreen } from "./archive.tsx";
 import { Home, TemplatesScreen, TrashScreen } from "./home.tsx";
 import { SearchDialog } from "./search.tsx";
 import { Sidebar } from "./sidebar.tsx";
@@ -44,6 +45,8 @@ export function Shell({ status }: { status: Outputs["auth"]["status"] }) {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/p/:id" element={<PageScreen />} />
+          <Route path="/archive" element={<ArchiveScreen />} />
+          <Route path="/archive/:id" element={<PlaceholderScreen />} />
           <Route path="/trash" element={<TrashScreen />} />
           <Route path="/templates" element={<TemplatesScreen />} />
           <Route path="/settings/:tab?" element={<SettingsScreen status={status} />} />

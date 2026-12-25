@@ -9,6 +9,7 @@ function apply(event: LiveEvent): void {
       refresh(api.pages.tree.queryKey());
       refresh(api.pages.favorites.queryKey());
       refresh(api.pages.trashed.queryKey());
+      refresh(api.pages.archived.queryKey());
       refresh(api.pages.titles.queryKey());
       break;
     case "page":
@@ -34,6 +35,7 @@ function apply(event: LiveEvent): void {
       break;
     case "workspace":
       refresh(api.auth.status.queryKey());
+      refresh(api.pages.archived.queryKey());
       break;
   }
 }

@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { atLeast, resolveLevel, type AccessNode, type Level, type Role } from "../shared/access.ts";
 import { pageGrants, pages, shares, type Db } from "./db/index.ts";
-import { forbidden, notFound } from "./lib/errors.ts";
+import { badRequest, forbidden, notFound } from "./lib/errors.ts";
 
 export interface Actor {
   id: string;
@@ -50,19 +50,23 @@ export async function levelFor(db: Db, actor: Actor, id: string): Promise<Level 
   return (await levelsFor(db, actor, [id])).get(id) ?? null;
 }
 
-/** Load a page and check the person's level on it. Pages out of reach look the same as pages that do not exist. */
+/**
+ * Load a page and check the person's level on it. Pages out of reach look the same as pages that do not exist.
+ * Archived pages can only be read, unless the caller says it can handle them.
+ */
 export async function requirePage(
   db: Db,
   actor: Actor,
   id: string,
   required: Level,
-  options: { trashed?: boolean } = {},
+  options: { trashed?: boolean; archived?: boolean } = {},
 ): Promise<PageRow & { level: Level }> {
   const [page] = await db.select().from(pages).where(eq(pages.id, id));
   const level = page && (await levelFor(db, actor, id));
   if (!page || !level) throw notFound();
   if (page.trashedAt && !options.trashed) throw notFound();
   if (!atLeast(level, required)) throw forbidden();
+  if (page.archivedAt && required !== "view" && !options.archived) throw badRequest("This page is archived. Restore it to make changes.");
   return { ...page, level };
 }
 
@@ -116,6 +120,6 @@ export async function requireShared(db: Db, shareId: string, pageId?: string): P
   const found = await db.select().from(pages).where(inArray(pages.id, [targetId, share.pageId]));
   const page = found.find((entry) => entry.id === targetId);
   const root = found.find((entry) => entry.id === share.pageId);
-  if (!page || !root || page.trashedAt || root.trashedAt) throw notFound();
+  if (!page || !root || page.trashedAt || root.trashedAt || page.archivedAt || root.archivedAt) throw notFound();
   return { page, root, includeSubpages: share.includeSubpages };
 }

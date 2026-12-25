@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { atLeast, resolveLevel, type AccessMode, type AccessNode, type Level } from "../../shared/access.ts";
 import { COLORS } from "../../shared/colors.ts";
@@ -8,10 +8,11 @@ import { fromMarkdown } from "../../shared/editor/markdown.ts";
 import { keyBetween } from "../../shared/order.ts";
 import { descendantIds, levelsFor, loadAncestry, requirePage, rows } from "../access.ts";
 import { favorites, files, pageGrants, pageLinks, pages, revisions, shares, visits } from "../db/index.ts";
+import { getWorkspace } from "../auth/accounts.ts";
 import { badRequest, notFound } from "../lib/errors.ts";
 import { removeFiles } from "../lib/storage.ts";
 import { csvToDatabase } from "../import.ts";
-import { createPage, DEFAULT_DATABASE, defineDatabase, destroyPages, duplicatePage, hasPrivateSpace, loadDatabase, movePage, restorePage, sectionFor, trashPage } from "../pages.ts";
+import { archivedAbove, archivePage, createPage, DEFAULT_DATABASE, defineDatabase, destroyPages, duplicatePage, hasPrivateSpace, loadArchive, loadDatabase, movePage, restorePage, sectionFor, trashPage, unarchivePage } from "../pages.ts";
 import { decodeDoc } from "../docs.ts";
 import { authed, memberOnly, router } from "../trpc.ts";
 
@@ -29,6 +30,8 @@ interface TreeRow extends AccessNode {
   position: string;
 }
 
+const ARCHIVED_COPY = "This page is archived. Restore it to copy it.";
+
 export const pagesRouter = router({
   /** Every page for the sidebar. Rows of databases are left out. */
   tree: authed.query(async ({ ctx }) => {
@@ -36,10 +39,10 @@ export const pagesRouter = router({
       ctx.db,
       sql`with recursive tree as (
         select id, parent_id, access, workspace_level, owner_id, kind, title, icon, position
-        from pages where parent_id is null and trashed_at is null and not is_template
+        from pages where parent_id is null and trashed_at is null and archived_at is null and not is_template
         union all
         select p.id, p.parent_id, p.access, p.workspace_level, p.owner_id, p.kind, p.title, p.icon, p.position
-        from pages p join tree t on p.parent_id = t.id where p.trashed_at is null and t.kind <> 'database'
+        from pages p join tree t on p.parent_id = t.id where p.trashed_at is null and p.archived_at is null and t.kind <> 'database'
       ) select id, parent_id as "parentId", access, workspace_level as "workspaceLevel", owner_id as "ownerId",
                kind, title, icon, position from tree`,
     );
@@ -56,7 +59,7 @@ export const pagesRouter = router({
     // Rows shared one by one are not in the tree, but belong under "Shared".
     const loose = grants.map((grant) => grant.pageId).filter((pageId) => !nodes.has(pageId));
     if (loose.length) {
-      const extra = await ctx.db.select().from(pages).where(and(inArray(pages.id, loose), isNull(pages.trashedAt), eq(pages.isTemplate, false)));
+      const extra = await ctx.db.select().from(pages).where(and(inArray(pages.id, loose), isNull(pages.trashedAt), isNull(pages.archivedAt), eq(pages.isTemplate, false)));
       const levels = await levelsFor(ctx.db, ctx.user, extra.map((page) => page.id));
       const reachable = await levelsFor(ctx.db, ctx.user, extra.flatMap((page) => page.parentId ?? []));
       for (const page of extra) {
@@ -100,17 +103,18 @@ export const pagesRouter = router({
         .select({ id: pages.id, title: pages.title, icon: pages.icon })
         .from(pageLinks)
         .innerJoin(pages, eq(pages.id, pageLinks.sourceId))
-        .where(and(eq(pageLinks.targetId, page.id), isNull(pages.trashedAt))),
+        .where(and(eq(pageLinks.targetId, page.id), isNull(pages.trashedAt), isNull(pages.archivedAt))),
       page.parentId ? loadDatabase(ctx.db, page.parentId).then((database) => database.properties) : [],
     ]);
     const linkLevels = await levelsFor(ctx.db, ctx.user, links.map((link) => link.id));
     const byId = new Map(ancestors.map((entry) => [entry.id, entry]));
-    const breadcrumb: { id: string; title: string; icon: string | null; kind: "page" | "database" }[] = [];
+    const breadcrumb: { id: string; title: string; icon: string | null; kind: "page" | "database"; archived: boolean }[] = [];
     for (let key = page.parentId; key; key = byId.get(key)?.parentId ?? null) {
       const entry = byId.get(key);
       if (!entry || !levels.has(key)) break;
-      breadcrumb.unshift({ id: entry.id, title: entry.title, icon: entry.icon, kind: entry.kind });
+      breadcrumb.unshift({ id: entry.id, title: entry.title, icon: entry.icon, kind: entry.kind, archived: Boolean(entry.archivedAt) });
     }
+    const first = page.archivedAt ? await archivedAbove(ctx.db, page) : null;
     const parent = page.parentId ? byId.get(page.parentId) : undefined;
     return {
       id: page.id,
@@ -130,6 +134,8 @@ export const pagesRouter = router({
       updatedAt: page.updatedAt,
       updatedBy: page.updatedBy,
       trashed: Boolean(page.trashedAt),
+      /** Archived pages can be read, not changed. `first` is the archived page above, which has to be restored before. */
+      archived: page.archivedAt && { at: page.archivedAt, by: page.archivedBy, first: first && { id: first.id, title: levels.has(first.id) ? first.title : null } },
       level: page.level,
       breadcrumb,
       favorite: Boolean(favorite),
@@ -145,10 +151,10 @@ export const pagesRouter = router({
     if (!input.ids.length) return [];
     const levels = await levelsFor(ctx.db, ctx.user, input.ids);
     const found = await ctx.db
-      .select({ id: pages.id, title: pages.title, icon: pages.icon, kind: pages.kind, trashedAt: pages.trashedAt })
+      .select({ id: pages.id, title: pages.title, icon: pages.icon, kind: pages.kind, trashedAt: pages.trashedAt, archivedAt: pages.archivedAt })
       .from(pages)
       .where(inArray(pages.id, input.ids));
-    return found.filter((page) => levels.has(page.id)).map(({ trashedAt, ...page }) => ({ ...page, trashed: Boolean(trashedAt) }));
+    return found.filter((page) => levels.has(page.id)).map(({ trashedAt, archivedAt, ...page }) => ({ ...page, trashed: Boolean(trashedAt), archived: Boolean(archivedAt) }));
   }),
 
   visit: authed.input(id).mutation(async ({ ctx, input }) => {
@@ -164,7 +170,7 @@ export const pagesRouter = router({
       .select({ id: pages.id, title: pages.title, icon: pages.icon, cover: pages.cover, kind: pages.kind, updatedAt: pages.updatedAt, visitedAt: visits.visitedAt })
       .from(visits)
       .innerJoin(pages, eq(pages.id, visits.pageId))
-      .where(and(eq(visits.userId, ctx.user.id), isNull(pages.trashedAt), eq(pages.isTemplate, false)))
+      .where(and(eq(visits.userId, ctx.user.id), isNull(pages.trashedAt), isNull(pages.archivedAt), eq(pages.isTemplate, false)))
       .orderBy(desc(visits.visitedAt))
       .limit(30);
     const levels = await levelsFor(ctx.db, ctx.user, found.map((page) => page.id));
@@ -265,6 +271,7 @@ export const pagesRouter = router({
 
   duplicate: authed.input(id).mutation(async ({ ctx, input }) => {
     const page = await requirePage(ctx.db, ctx.user, input.id, "view");
+    if (page.archivedAt) throw badRequest(ARCHIVED_COPY);
     const beside = page.parentId ? (await levelsFor(ctx.db, ctx.user, [page.parentId])).get(page.parentId) : null;
     const canStay = page.parentId ? atLeast(beside, "edit") : page.access === "workspace" && ctx.user.role !== "guest";
     // Not into the workspace instead: that could show the copy to people who cannot open the original.
@@ -294,6 +301,7 @@ export const pagesRouter = router({
 
   saveAsTemplate: memberOnly.input(id).mutation(async ({ ctx, input }) => {
     const page = await requirePage(ctx.db, ctx.user, input.id, "view");
+    if (page.archivedAt) throw badRequest(ARCHIVED_COPY);
     const template = await duplicatePage(ctx.db, ctx.user, page, { parentId: null, access: "workspace", isTemplate: true });
     return { id: template.id };
   }),
@@ -314,18 +322,43 @@ export const pagesRouter = router({
       .select({ id: pages.id, title: pages.title, icon: pages.icon, kind: pages.kind, position: favorites.position })
       .from(favorites)
       .innerJoin(pages, eq(pages.id, favorites.pageId))
-      .where(and(eq(favorites.userId, ctx.user.id), isNull(pages.trashedAt)));
+      .where(and(eq(favorites.userId, ctx.user.id), isNull(pages.trashedAt), isNull(pages.archivedAt)));
     const levels = await levelsFor(ctx.db, ctx.user, found.map((page) => page.id));
     return found.filter((page) => levels.has(page.id)).sort((a, b) => (a.position < b.position ? -1 : 1));
   }),
 
   trash: authed.input(id).mutation(async ({ ctx, input }) => {
-    const page = await requirePage(ctx.db, ctx.user, input.id, "edit");
+    const page = await requirePage(ctx.db, ctx.user, input.id, "edit", { archived: true });
+    if (page.archivedAt && page.archiveRootId !== page.id) throw badRequest("This page was archived together with a page above it. Restore that one first.");
     const ids = await trashPage(ctx.db, ctx.user, input.id);
     ctx.docs.recheck(ids);
     ctx.events.broadcast({ type: "tree" }, ...ids.slice(0, 50).map((pageId) => ({ type: "page" as const, id: pageId })));
     if (page.parentId) ctx.events.broadcast({ type: "database", id: page.parentId });
+    if (page.archivedAt) return { archived: 0 };
+    // Archived pages below go along, and nobody sees them in the sidebar. So say how many there were.
+    const [archived] = await ctx.db.select({ count: count() }).from(pages).where(and(eq(pages.trashRootId, page.id), isNotNull(pages.archivedAt)));
+    return { archived: archived!.count };
   }),
+
+  archive: authed.input(id).mutation(async ({ ctx, input }) => {
+    const page = await requirePage(ctx.db, ctx.user, input.id, "edit");
+    if (page.isTemplate) throw badRequest("Templates cannot be archived.");
+    const ids = await archivePage(ctx.db, ctx.user, page.id);
+    ctx.docs.recheck(ids);
+    ctx.events.broadcast({ type: "tree" }, ...ids.slice(0, 50).map((pageId) => ({ type: "page" as const, id: pageId })));
+    for (const pageId of [page.id, page.parentId]) if (pageId) ctx.events.broadcast({ type: "database", id: pageId });
+  }),
+
+  unarchive: authed.input(id).mutation(async ({ ctx, input }) => {
+    const page = await requirePage(ctx.db, ctx.user, input.id, "edit", { archived: true });
+    if (!page.archivedAt) return;
+    const ids = await unarchivePage(ctx.db, page);
+    ctx.docs.recheck(ids);
+    ctx.events.broadcast({ type: "tree" }, ...ids.slice(0, 50).map((pageId) => ({ type: "page" as const, id: pageId })));
+    for (const pageId of [page.id, page.parentId]) if (pageId) ctx.events.broadcast({ type: "database", id: pageId });
+  }),
+
+  archived: authed.query(async ({ ctx }) => loadArchive(ctx.db, ctx.user, (await getWorkspace(ctx.db))?.archiveHierarchy ?? true)),
 
   trashed: authed.query(async ({ ctx }) => {
     const found = await ctx.db
@@ -339,7 +372,7 @@ export const pagesRouter = router({
   }),
 
   restore: authed.input(id).mutation(async ({ ctx, input }) => {
-    const page = await requirePage(ctx.db, ctx.user, input.id, "edit", { trashed: true });
+    const page = await requirePage(ctx.db, ctx.user, input.id, "edit", { trashed: true, archived: true });
     if (page.trashRootId !== page.id) throw badRequest("Restore the page this one was deleted with.");
     await restorePage(ctx.db, ctx.user, page);
     ctx.events.broadcast({ type: "tree" }, { type: "page", id: page.id });
@@ -347,28 +380,28 @@ export const pagesRouter = router({
   }),
 
   destroy: authed.input(id).mutation(async ({ ctx, input }) => {
-    const page = await requirePage(ctx.db, ctx.user, input.id, "full", { trashed: true });
+    const page = await requirePage(ctx.db, ctx.user, input.id, "full", { trashed: true, archived: true });
     if (!page.trashedAt) throw badRequest("Move the page to the trash first.");
     await removeFiles(ctx.storage, await destroyPages(ctx.db, [page.id]));
     ctx.events.broadcast({ type: "tree" });
   }),
 
-  search: authed.input(z.object({ query: z.string().max(200), limit: z.number().int().min(1).max(50).default(20) })).query(async ({ ctx, input }) => {
+  search: authed.input(z.object({ query: z.string().max(200), limit: z.number().int().min(1).max(50).default(20), archived: z.boolean().default(false) })).query(async ({ ctx, input }) => {
     const words = input.query.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.slice(0, 12) ?? [];
     if (!words.length) return [];
     const tsquery = words.map((word) => `${word}:*`).join(" & ");
     const inTitle = sql.join(words.map((word) => sql`p.title ilike ${`%${word}%`}`), sql` and `);
-    const found = await rows<{ id: string; title: string; icon: string | null; kind: "page" | "database"; parentTitle: string | null; parentId: string | null; snippet: string | null; updatedAt: string }>(
+    const found = await rows<{ id: string; title: string; icon: string | null; kind: "page" | "database"; parentTitle: string | null; parentId: string | null; snippet: string | null; updatedAt: string; archived: boolean }>(
       ctx.db,
       sql`with q as (select to_tsquery('simple', ${tsquery}) as query)
-      select p.id, p.title, p.icon, p.kind, p.updated_at as "updatedAt", parent.id as "parentId", parent.title as "parentTitle",
+      select p.id, p.title, p.icon, p.kind, p.updated_at as "updatedAt", p.archived_at is not null as archived, parent.id as "parentId", parent.title as "parentTitle",
         case when c.search @@ q.query then ts_headline('simple', left(c.text, 100000), q.query,
           'StartSel=' || chr(1) || ',StopSel=' || chr(2) || ',MaxFragments=1,MaxWords=18,MinWords=8') end as snippet
       from pages p cross join q
       left join page_content c on c.page_id = p.id
       left join pages parent on parent.id = p.parent_id
-      where p.trashed_at is null and not p.is_template and ((${inTitle}) or c.search @@ q.query)
-      order by (case when ${inTitle} then 1 else 0 end) desc,
+      where p.trashed_at is null and not p.is_template and (${input.archived} or p.archived_at is null) and ((${inTitle}) or c.search @@ q.query)
+      order by p.archived_at is not null, (case when ${inTitle} then 1 else 0 end) desc,
         (case when p.title ilike ${`${words[0]}%`} then 1 else 0 end) desc,
         coalesce(ts_rank(c.search, q.query), 0) desc, p.updated_at desc
       limit 200`,

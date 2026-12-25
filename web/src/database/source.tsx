@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router";
 import { atLeast } from "../../../shared/access.ts";
 import type { Lookups, Property, PropertyValue, Row, View, ViewConfig } from "../../../shared/database.ts";
 import { useDocScope } from "../editor/context.tsx";
+import { useArchivePage } from "../lib/actions.ts";
 import { api, databaseChange, patchDatabase, type Member } from "../lib/api.ts";
 import { useMembers } from "../lib/session.tsx";
 
@@ -35,6 +36,7 @@ export interface Source {
   setTitle: (rowId: string, title: string) => void;
   moveRow: (rowId: string, afterId: string | null) => void;
   trashRow: (row: Row) => void;
+  archiveRow: (row: Row) => void;
   updateView: (viewId: string, change: { name?: string; type?: View["type"]; config?: ViewConfig }) => void;
 }
 
@@ -72,6 +74,7 @@ export function useDatabaseSource(id: string | null): { source: Source | null; e
   const update = useMutation({ ...api.pages.update.mutationOptions(), ...change });
   const move = useMutation({ ...api.pages.move.mutationOptions(), ...change });
   const trash = useMutation({ ...api.pages.trash.mutationOptions(), ...change });
+  const archive = useArchivePage();
   const view = useMutation({ ...api.databases.updateView.mutationOptions(), ...change, scope: { id: `views:${id}` } });
 
   const source = useMemo<Source | null>(() => {
@@ -85,7 +88,7 @@ export function useDatabaseSource(id: string | null): { source: Source | null; e
         related,
         fileUrl: (file) => `/files/${file}?share=${shared!.shareId}`,
         rowHref: (row) => (published.rowsOpen ? `/s/${shared!.shareId}/${row}` : null),
-        openRow: nothing, setValue: nothing, addRow: nothing, setTitle: nothing, moveRow: nothing, trashRow: nothing, updateView: nothing,
+        openRow: nothing, setValue: nothing, addRow: nothing, setTitle: nothing, moveRow: nothing, trashRow: nothing, archiveRow: nothing, updateView: nothing,
       };
     }
     if (!data) return null;
@@ -113,6 +116,7 @@ export function useDatabaseSource(id: string | null): { source: Source | null; e
         patchDatabase(id, (current) => ({ ...current, rows: current.rows.filter((entry) => entry.id !== row.id) }));
         trash.mutate({ id: row.id });
       },
+      archiveRow: archive,
       updateView: (viewId, next) => {
         patchDatabase(id, (current) => ({
           ...current,

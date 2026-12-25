@@ -1,12 +1,12 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
-  ChevronRight, ChevronsUpDown, CircleUserRound, Database, FileText, FileUp, Home, Inbox, LayoutTemplate, Lock, LogOut, Moon, MoreHorizontal, PanelLeftClose, Plus, Search, Settings, Star, Trash2, Copy, Monitor, Sun, Users,
+  Archive, ChevronRight, ChevronsUpDown, CircleUserRound, Database, FileText, FileUp, Home, Inbox, LayoutTemplate, Lock, LogOut, Moon, MoreHorizontal, PanelLeftClose, Plus, Search, Settings, Star, Trash2, Copy, Monitor, Sun, Users,
 } from "lucide-react";
 import { useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { Link, NavLink, useMatch, useNavigate } from "react-router";
 import { atLeast } from "../../../shared/access.ts";
 import { byPosition } from "../../../shared/order.ts";
-import { useCreatePage, useDuplicatePage, useImport, useSetFavorite, useTrashPage } from "../lib/actions.ts";
+import { useArchivePage, useCreatePage, useDuplicatePage, useImport, useSetFavorite, useTrashPage } from "../lib/actions.ts";
 import { api, client, queryClient, type Outputs, type TreePage } from "../lib/api.ts";
 import { modifier, titleOf } from "../lib/format.ts";
 import { useCanAddPages, useMe, usePrivateSpace } from "../lib/session.tsx";
@@ -81,6 +81,7 @@ export function Sidebar({ status, onSearch }: { status: Outputs["auth"]["status"
       </div>
 
       <NavLink to="/templates" className="nav-item"><LayoutTemplate size={16} />Templates</NavLink>
+      <ArchiveLink />
       <NavLink to="/trash" className="nav-item"><Trash2 size={16} />Trash</NavLink>
       <ProfileMenu />
     </nav>
@@ -105,6 +106,33 @@ function WorkspaceMenu({ status }: { status: Outputs["auth"]["status"] }) {
       <MenuItem icon={<Settings size={16} />} onSelect={() => navigate("/settings/workspace")}>Workspace settings</MenuItem>
       <MenuItem icon={<Users size={16} />} onSelect={() => navigate("/settings/members")}>Members and invitations</MenuItem>
     </Menu>
+  );
+}
+
+/** Pages can be dropped here too. */
+function ArchiveLink() {
+  const [over, setOver] = useState(false);
+  const archive = useArchivePage();
+  const canDrop = () => atLeast(dragged?.level, "edit");
+  return (
+    <NavLink
+      to="/archive"
+      className="nav-item"
+      data-drop={over ? "inside" : undefined}
+      onDragOver={(event) => {
+        if (!canDrop()) return;
+        event.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(event) => {
+        event.preventDefault();
+        setOver(false);
+        if (dragged && canDrop()) archive(dragged);
+      }}
+    >
+      <Archive size={16} />Archive
+    </NavLink>
   );
 }
 
@@ -291,6 +319,7 @@ function TreeItem({ page, previous, all, depth, section, favorite }: BranchProps
 
 function PageActions({ page }: { page: TreePage }) {
   const trash = useTrashPage();
+  const archive = useArchivePage();
   const duplicate = useDuplicatePage();
   const favorite = useSetFavorite();
   const create = useCreatePage();
@@ -312,6 +341,7 @@ function PageActions({ page }: { page: TreePage }) {
       {canEdit && (
         <>
           <MenuLine />
+          <MenuItem icon={<Archive size={16} />} onSelect={() => archive(page)}>Archive</MenuItem>
           <MenuItem danger icon={<Trash2 size={16} />} onSelect={() => trash(page, current === page.id ? "/" : undefined)}>Move to trash</MenuItem>
         </>
       )}

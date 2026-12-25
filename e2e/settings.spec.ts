@@ -109,3 +109,39 @@ test("unfold favorites, unless the workspace turns that off", async ({ page }) =
   await page.waitForURL((url) => url.pathname === "/");
   await expect(row(favorites, "Herons")).toHaveCount(0);
 });
+
+test("list archived pages without their parents", async ({ page }) => {
+  const parent = await newPage(page, "Atlas");
+  const row = (title: string) => page.locator(".tree-row", { hasText: title });
+  await row("Atlas").hover();
+  await row("Atlas").getByRole("button", { name: "New page inside" }).click();
+  await page.waitForURL((url) => url.href !== parent);
+  await page.getByRole("textbox", { name: "Title" }).fill("Old map");
+  await expect(row("Old map")).toBeVisible();
+  await page.getByRole("button", { name: "Page options" }).click();
+  await page.getByRole("menuitem", { name: "Archive" }).click();
+  await expect(page.locator(".crumbs")).toContainText("Archive/Atlas/Old map");
+  const child = page.url();
+
+  const change = async () => {
+    await page.goto("/settings/workspace");
+    await page.getByRole("switch", { name: "Page hierarchy in the archive" }).click();
+  };
+  await change();
+  try {
+    await expect(page.getByRole("switch", { name: "Page hierarchy in the archive" })).not.toBeChecked();
+    await page.screenshot({ path: "test-results/shots/archive-setting.png" });
+    await page.goto("/archive");
+    await expect(page.locator(".archive-row", { hasText: "Old map" })).toBeVisible();
+    await expect(page.locator(".archive-row", { hasText: "Atlas" })).toHaveCount(0);
+    await page.goto(child);
+    await expect(page.locator(".crumbs")).toHaveText("Archive/Old map");
+    await page.goto(parent.replace("/p/", "/archive/"));
+    await expect(page).toHaveURL(/\/archive$/);
+  } finally {
+    await change();
+    await expect(page.getByRole("switch", { name: "Page hierarchy in the archive" })).toBeChecked();
+  }
+  await page.goto("/archive");
+  await expect(page.locator(".archive-row", { hasText: "Atlas" })).toBeVisible();
+});

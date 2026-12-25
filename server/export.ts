@@ -46,7 +46,7 @@ export async function writeExport(app: App, actor: Actor, root: PageRow, output:
   const below = await descendantIds(db, root.id);
   const levels = await levelsFor(db, actor, below);
   const visible = [...levels.keys()];
-  const children = visible.length ? await db.select().from(pages).where(and(inArray(pages.id, visible), isNull(pages.trashedAt))) : [];
+  const children = visible.length ? await db.select().from(pages).where(and(inArray(pages.id, visible), isNull(pages.trashedAt), root.archivedAt ? undefined : isNull(pages.archivedAt))) : [];
   const all = [root, ...children];
   const paths = layout(root, all);
   const included = all.filter((page) => paths.has(page.id));

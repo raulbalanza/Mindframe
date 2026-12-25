@@ -74,7 +74,7 @@ export class Docs {
         const page = await this.openable(documentName);
         const level = page && context.user ? await levelFor(db, context.user, documentName) : null;
         if (!page || !level) throw new Error("No access");
-        connectionConfig.readOnly = page.locked || !atLeast(level, "edit");
+        connectionConfig.readOnly = page.locked || Boolean(page.archivedAt) || !atLeast(level, "edit");
       },
       onLoadDocument: async ({ document, documentName }) => {
         const [content] = await db.select().from(pageContent).where(eq(pageContent.pageId, documentName));

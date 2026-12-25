@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
 import {
-  Copy, Download, FileStack, FolderInput, History, ImageIcon, Link2, Lock, LockOpen, MessageSquare, MoreHorizontal, PanelLeft, SmilePlus, Star, Trash2, X, Maximize2,
+  Archive, Copy, Download, FileStack, FolderInput, History, ImageIcon, Link2, Lock, LockOpen, MessageSquare, MoreHorizontal, PanelLeft, SmilePlus, Star, Trash2, X, Maximize2,
 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -12,7 +12,7 @@ import { LiveDocument, type Connection, type Presence } from "../editor/editor.t
 import type { Anchor } from "../editor/comments.ts";
 import { addFiles, pastedFiles } from "../editor/files.ts";
 import { RowProperties } from "../database/properties.tsx";
-import { useDuplicatePage, useSetFavorite, useTrashPage, useUpdatePage } from "../lib/actions.ts";
+import { useArchivePage, useDuplicatePage, useSetFavorite, useTrashPage, useUnarchivePage, useUpdatePage } from "../lib/actions.ts";
 import { api, errorCode, errorText, uploadFile, type PageData } from "../lib/api.ts";
 import { timeAgo, titleOf } from "../lib/format.ts";
 import { useMe, useMembers } from "../lib/session.tsx";
@@ -92,9 +92,10 @@ function LoadedPage({ page, onClose }: { page: PageData; onClose?: () => void })
   const me = useMe();
   const { byId } = useMembers();
   const update = useUpdatePage(page.id);
-  const canEdit = atLeast(page.level, "edit") && !page.trashed;
+  const readOnly = page.trashed || !!page.archived;
+  const canEdit = atLeast(page.level, "edit") && !readOnly;
   const editable = canEdit && !page.locked;
-  const canComment = atLeast(page.level, "comment") && !page.trashed;
+  const canComment = atLeast(page.level, "comment") && !readOnly;
   const [params, setParams] = useSearchParams();
   const wantedThread = params.get("thread");
   const [panel, setPanel] = useState(!!wantedThread && !onClose);
@@ -155,17 +156,17 @@ function LoadedPage({ page, onClose }: { page: PageData; onClose?: () => void })
             ))}
           </span>
         )}
-        {!page.trashed && <ShareButton page={page} />}
+        {!readOnly && <ShareButton page={page} />}
         {!page.trashed && (
           <button type="button" className={`button quiet ${panel ? "active" : ""}`} aria-label="Comments" aria-pressed={panel} onClick={() => setPanel(!panel)}>
             <MessageSquare size={16} />
             {openThreads > 0 && openThreads}
           </button>
         )}
-        {!page.trashed && <FavoriteButton page={page} />}
+        {!readOnly && <FavoriteButton page={page} />}
         <PageMenu page={page} canEdit={canEdit} update={update} onHistory={() => setHistory(true)} onClose={onClose} />
       </header>
-      {page.trashed && <TrashBanner page={page} />}
+      {page.trashed ? <TrashBanner page={page} /> : page.archived && <ArchiveBanner page={page} archived={page.archived} />}
       <div className="page-frame">
         <div className="scroll">
           {cover && <CoverImage page={page} style={cover} editable={editable} onChange={(next) => update({ cover: next })} />}
@@ -211,7 +212,7 @@ function LoadedPage({ page, onClose }: { page: PageData; onClose?: () => void })
         </div>
         {panel && !page.trashed && (
           <CommentPanel
-            page={page}
+            page={page.archived ? { ...page, level: "view" } : page}
             threads={threads ?? []}
             canComment={canComment}
             draft={draft}
@@ -234,13 +235,23 @@ function LoadedPage({ page, onClose }: { page: PageData; onClose?: () => void })
 }
 
 function Breadcrumb({ page }: { page: PageData }) {
-  const trail = page.breadcrumb.length > 3 ? [page.breadcrumb[0]!, null, ...page.breadcrumb.slice(-2)] : page.breadcrumb;
+  const { data: status } = useQuery(api.auth.status.queryOptions());
+  const inArchive = !!page.archived && !page.trashed;
+  // In the archive, the pages above that are not archived are its own empty copies, or left out.
+  const above = inArchive && !status?.workspace?.archiveHierarchy ? page.breadcrumb.filter((entry) => entry.archived) : page.breadcrumb;
+  const trail = above.length > 3 ? [above[0]!, null, ...above.slice(-2)] : above;
   return (
     <nav className="crumbs" aria-label="Breadcrumb">
+      {inArchive && (
+        <>
+          <Link to="/archive"><Archive size={15} /><span className="text">Archive</span></Link>
+          <span className="slash">/</span>
+        </>
+      )}
       {trail.map((entry, index) =>
         entry ? (
           <span key={entry.id} style={{ display: "contents" }}>
-            <Link to={`/p/${entry.id}`}>
+            <Link to={inArchive && !entry.archived ? `/archive/${entry.id}` : `/p/${entry.id}`}>
               <PageIcon page={entry} size={15} />
               <span className="text">{titleOf(entry)}</span>
             </Link>
@@ -274,6 +285,7 @@ function FavoriteButton({ page }: { page: PageData }) {
 function PageMenu({ page, canEdit, update, onHistory, onClose }: { page: PageData; canEdit: boolean; update: ReturnType<typeof useUpdatePage>; onHistory: () => void; onClose?: () => void }) {
   const me = useMe();
   const trash = useTrashPage();
+  const archive = useArchivePage();
   const duplicate = useDuplicatePage();
   const [moving, setMoving] = useState(false);
   const saveTemplate = useMutation(api.pages.saveAsTemplate.mutationOptions({ onSuccess: () => toast("Saved to the workspace templates") }));
@@ -291,9 +303,9 @@ function PageMenu({ page, canEdit, update, onHistory, onClose }: { page: PageDat
         {canEdit && page.kind === "page" && setting("Small text", "smallText")}
         {canEdit && page.kind === "page" && <MenuLine />}
         <MenuItem icon={<Link2 size={16} />} onSelect={async () => { if (await copyText(`${location.origin}/p/${page.id}`)) toast("Link copied"); }}>Copy link</MenuItem>
-        <MenuItem icon={<Copy size={16} />} onSelect={() => duplicate.mutate({ id: page.id })}>Duplicate</MenuItem>
+        {!page.archived && <MenuItem icon={<Copy size={16} />} onSelect={() => duplicate.mutate({ id: page.id })}>Duplicate</MenuItem>}
         {canEdit && <MenuItem icon={<FolderInput size={16} />} onSelect={() => setMoving(true)}>Move to…</MenuItem>}
-        {me.role !== "guest" && <MenuItem icon={<FileStack size={16} />} onSelect={() => saveTemplate.mutate({ id: page.id })}>Save as template</MenuItem>}
+        {me.role !== "guest" && !page.archived && <MenuItem icon={<FileStack size={16} />} onSelect={() => saveTemplate.mutate({ id: page.id })}>Save as template</MenuItem>}
         <MenuItem icon={<Download size={16} />} onSelect={() => (location.href = `/export/${page.id}`)}>Export</MenuItem>
         <MenuLine />
         {page.kind === "page" && <MenuItem icon={<History size={16} />} onSelect={onHistory}>Version history</MenuItem>}
@@ -301,12 +313,34 @@ function PageMenu({ page, canEdit, update, onHistory, onClose }: { page: PageDat
         {canEdit && (
           <>
             <MenuLine />
+            {!page.isTemplate && <MenuItem icon={<Archive size={16} />} onSelect={() => archive(page)}>Archive</MenuItem>}
             <MenuItem danger icon={<Trash2 size={16} />} onSelect={() => { trash(page, onClose ? undefined : page.parentId && page.breadcrumb.length ? `/p/${page.parentId}` : "/"); onClose?.(); }}>Move to trash</MenuItem>
           </>
         )}
       </Menu>
       {moving && <MovePage page={page} onClose={() => setMoving(false)} />}
     </>
+  );
+}
+
+function ArchiveBanner({ page, archived }: { page: PageData; archived: NonNullable<PageData["archived"]> }) {
+  const { byId } = useMembers();
+  const restore = useUnarchivePage();
+  const trash = useTrashPage();
+  const by = byId.get(archived.by ?? "")?.name;
+  return (
+    <div className="banner calm">
+      <span>
+        Archived {timeAgo(archived.at)}{by && ` by ${by}`}. It can be read, but not changed.
+        {archived.first && (archived.first.title === null ? " To restore it, a page above it has to be restored first." : <> To restore it, restore <Link to={`/p/${archived.first.id}`}>{titleOf({ title: archived.first.title })}</Link> first.</>)}
+      </span>
+      {atLeast(page.level, "edit") && !archived.first && (
+        <>
+          <button type="button" className="button" disabled={restore.isPending} onClick={() => restore.mutate({ id: page.id })}>Restore</button>
+          <button type="button" className="button quiet" onClick={() => trash(page, "/archive")}>Move to trash</button>
+        </>
+      )}
+    </div>
   );
 }
 

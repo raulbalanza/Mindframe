@@ -248,6 +248,10 @@ function Workspace({ status }: { status: Status }) {
           <div><span className="label">Subpages in favorites</span><p className="hint">Favorites can be unfolded in the sidebar, to browse the pages inside them.</p></div>
           <Switch label="Subpages in favorites" checked={workspace.favoriteSubpages} onChange={(favoriteSubpages) => update.mutate({ favoriteSubpages })} />
         </div>
+        <div className="setting">
+          <div><span className="label">Page hierarchy in the archive</span><p className="hint">Archived pages are listed below their parent pages. Parents that are not archived appear as empty, read-only copies. When off, archived pages are listed without their parents.</p></div>
+          <Switch label="Page hierarchy in the archive" checked={workspace.archiveHierarchy} onChange={(archiveHierarchy) => update.mutate({ archiveHierarchy })} />
+        </div>
       </section>
       <section>
         <h2>Joining</h2>

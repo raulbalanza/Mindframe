@@ -9,6 +9,7 @@ export interface LinkedPage {
   icon: string | null;
   kind: "page" | "database";
   trashed?: boolean;
+  archived?: boolean;
 }
 
 export interface PublicDatabase {

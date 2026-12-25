@@ -65,7 +65,7 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
   const [query, setQuery] = useState("");
   const wanted = useDeferredValue(query.trim());
   const recent = useQuery(api.pages.recent.queryOptions());
-  const results = useQuery({ ...api.pages.search.queryOptions({ query: wanted }), enabled: wanted.length > 0, placeholderData: keepPreviousData });
+  const results = useQuery({ ...api.pages.search.queryOptions({ query: wanted, archived: true }), enabled: wanted.length > 0, placeholderData: keepPreviousData });
   const open = (id: string) => {
     navigate(`/p/${id}`);
     onClose();
@@ -78,7 +78,7 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
           <>
             <PageIcon page={page} size={17} />
             <span>{titleOf(page)}</span>
-            <span className="where">{page.parentTitle}</span>
+            <span className="where">{page.archived ? "Archived" : page.parentTitle}</span>
             {page.snippet && <Snippet text={page.snippet} />}
           </>
         ),
